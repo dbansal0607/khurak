@@ -116,6 +116,7 @@ export async function quota(
       429,
       "RATE_LIMIT",
       "Request limit reached. Please try again later.",
+      Math.max(1, Math.ceil((start + windowMs - timestamp)/1000)),
     );
 }
 export async function createDraft(

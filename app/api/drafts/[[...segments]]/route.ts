@@ -86,7 +86,7 @@ async function route(req: NextRequest, ctx: Context) {
       store.checkRevision(draft, input.revision, "DRAFT");
       if (input.mode === "gemini" && liveStatus())
         throw new AppError(503, "LIVE_UNAVAILABLE", liveStatus());
-      await store.quota("extract:" + input.mode, owner, 10, 600000);
+      await store.quota("extract:" + input.mode, owner, input.mode === "gemini" ? 10 : 60, 600000);
       if (input.mode === "gemini")
         await store.quota("all-live", "global", 25, 86400000);
       const result =
@@ -128,16 +128,18 @@ async function route(req: NextRequest, ctx: Context) {
     const error =
       e instanceof AppError
         ? e
+        : e instanceof Error && (e.name === "LibsqlError" || /storage|database|sqlite|SQLITE|EACCES|EROFS|ECONNREFUSED/.test(e.message))
+          ? new AppError(503, "STORAGE_UNAVAILABLE", "Storage is temporarily unavailable. Please retry.")
         : new AppError(
-            503,
-            "STORAGE_UNAVAILABLE",
-            "Storage is temporarily unavailable. Please retry.",
+            500,
+            "UNEXPECTED",
+            "The request could not be completed. Please retry.",
           );
     const response = reply(
       { error: { code: error.code, message: error.message } },
       error.status,
     );
-    if (error.status === 429) response.headers.set("Retry-After", "600");
+    if (error.status === 429 && error.retryAfter) response.headers.set("Retry-After", String(error.retryAfter));
     return response;
   }
 }

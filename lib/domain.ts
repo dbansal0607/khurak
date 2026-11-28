@@ -3,7 +3,7 @@ import { pick, type Language } from "./language";
 import { normalizePhone } from "./sharing";
 
 export const WEEK = 7 * 24 * 60 * 60 * 1000;
-export const slots = ["morning", "afternoon", "night"] as const;
+export const slots = ["morning", "afternoon", "evening", "night"] as const;
 export const units = ["tablet", "capsule", "ml", "drop"] as const;
 export const foods = [
   "",
@@ -30,6 +30,7 @@ export function shapeLabel(number: number, language: Language) {
 export const sectionTitles = {
   morning: "सुबह",
   afternoon: "दोपहर",
+  evening: "शाम",
   night: "रात",
   clock: "तय समय पर",
   prn: "ज़रूरत पड़ने पर",
@@ -88,12 +89,15 @@ export type Evidence = {
 export type Extraction = { rows: Medicine[]; evidence: Evidence[]; mode: Mode };
 export type Issue = { id: string; message: string };
 export type Section = keyof typeof sectionTitles;
-export type PatientItem = { section: Section; time: string; text: string };
+export type PatientItem = { section: Section; time: string; text: string; quantity?: string };
 export type PatientMedicine = {
   number: number;
   name: string;
   strength: string;
   instructions: PatientItem[];
+  photo?: { kind: "reference" | "actual"; src: string; credit: string; sourceUrl?: string; license?: string };
+  foodLabel?: string;
+  notes?: string;
   days?: string;
 };
 export type Card = {
@@ -211,8 +215,8 @@ export function hasIdentityConflict(evidence: Evidence) {
   );
 }
 export function timingLabel(section: Section, language: Language) {
-  const en = { morning: "Morning", afternoon: "Afternoon", night: "Night", clock: "At the scheduled time", prn: "As needed" };
-  const roman = { morning: "Subah", afternoon: "Dopahar", night: "Raat", clock: "Tay samay par", prn: "Zaroorat par" };
+  const en = { morning: "Morning", afternoon: "Afternoon", evening: "Evening", night: "Night", clock: "At the scheduled time", prn: "As needed" };
+  const roman = { morning: "Subah", afternoon: "Dopahar", evening: "Shaam", night: "Raat", clock: "Tay samay par", prn: "Zaroorat par" };
   return pick(language, en[section], sectionTitles[section], roman[section]);
 }
 export function makeCard(review: Review, mode: Mode, expiresAt: number, language: Language = "hi"): Card {

@@ -1,4 +1,5 @@
 import type { Draft } from "./domain";
+import { AppError } from "./errors";
 export async function draftRequest(
   path: string,
   method: "POST" | "PATCH",
@@ -14,9 +15,9 @@ export async function draftRequest(
   try {
     data = await response.json();
   } catch {
-    throw new Error("The server could not be reached. Try again.");
+    throw new AppError(response.status, "BAD_RESPONSE", "The server returned an unreadable response.");
   }
   if (!response.ok)
-    throw new Error(data.error?.message || "Request failed. Try again.");
+    throw new AppError(response.status, data.error?.code || "UNEXPECTED", data.error?.message || "Request failed.", Number(response.headers.get("Retry-After")) || undefined);
   return data;
 }

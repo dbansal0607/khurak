@@ -1,3 +1,4 @@
+import { AppError } from "./errors";
 import { pick, type Language } from "./language";
 
 export const languageLabels: Record<Language, string> = {
@@ -189,69 +190,34 @@ export function translatedMessage(language: Language, message: string): string {
   return known ? t(message, ...known) : message;
 }
 
-export function requestError(language: Language, error: unknown) {
-  const raw = error instanceof Error ? error.message : "";
-  if (/^निर्देश का एक हिस्सा|^Kuch nirdesh saaf/.test(raw)) return raw;
-  const translated = translatedMessage(language, raw);
-  if (translated !== raw) return translated;
+const apiErrors: Record<string, [string, string, string]> = {
+  LOCAL_CLARIFY: ["Part of the directions needs clarification. Use a separate line for each package and its instructions.", "कुछ निर्देश स्पष्ट नहीं हैं। हर पैक और उसके निर्देश अलग पंक्ति में लिखें।", "Kuch nirdesh saaf nahi hain. Har pack aur uske nirdesh alag line mein likhein."],
+  INVALID_REQUEST: ["Check the entered text and fields.", "पाठ और दर्ज जानकारी जाँचें।", "Text aur fields jaanchein."],
+  UNSUPPORTED_DEMO: ["Choose a listed sample or switch to Local rules.", "कोई उदाहरण या स्थानीय नियम चुनें।", "Sample ya local rules chunein."],
+  UNAVAILABLE: ["This draft is unavailable or expired.", "ड्राफ़्ट उपलब्ध नहीं है या समय समाप्त हो गया।", "Draft nahi mila ya expire ho gaya."],
+  STALE_REVISION: ["Reload the latest review before continuing.", "आगे बढ़ने से पहले नया ड्राफ़्ट खोलें।", "Taaza review reload karein."],
+  STORAGE_UNAVAILABLE: ["Storage is unavailable. Your text is still here. Try again.", "स्टोरेज उपलब्ध नहीं है। आपका पाठ यहीं है। फिर कोशिश करें।", "Storage uplabdh nahi hai. Text yahin hai. Phir koshish karein."],
+  LIVE_PROVIDER: ["Gemini could not finish. Retry or choose Local rules.", "Gemini पूरा नहीं कर पाया। फिर कोशिश करें या स्थानीय नियम चुनें।", "Gemini poora nahi kar paaya. Dobara koshish karein ya local rules chunein."],
+  UNEXPECTED: ["Something went wrong on the server. Your edits are still here.", "सर्वर में समस्या आई। आपके बदलाव यहीं हैं।", "Server mein dikkat aayi. Aapke badlaav yahin hain."],
+};
+export function requestError(language: Language, error: unknown): string {
   const t = ui(language);
-  if (/key not configured|live extraction is disabled/i.test(raw))
-    return translatedMessage(language, raw);
-  if (/expired|draft is unavailable|action or draft/i.test(raw))
-    return t(
-      "This draft is unavailable or expired.",
-      "यह ड्राफ़्ट उपलब्ध नहीं है या इसकी अवधि समाप्त हो गई है।",
-      "Yeh draft uplabdh nahi hai ya expire ho gaya.",
-    );
-  if (/changed|revision|state|reload/i.test(raw))
-    return t(
-      "Reload the latest draft before continuing.",
-      "आगे बढ़ने से पहले ड्राफ़्ट का नया संस्करण खोलें।",
-      "Aage badhne se pehle taaza draft reload karein.",
-    );
-  if (/limit|too many|rate|quota/i.test(raw))
-    return t(
-      "The request limit was reached. Wait and try again.",
-      "अनुरोध सीमा पूरी हो गई। थोड़ी देर बाद फिर कोशिश करें।",
-      "Request limit poori ho gayi. Kuch der baad phir koshish karein.",
-    );
-  if (/unsupported|demo mode recognizes|listed fictional/i.test(raw))
-    return t(
-      "Choose a listed demo example, or use local rules for your own text.",
-      "डेमो के लिए सूची का उदाहरण चुनें। अपने निर्देशों के लिए स्थानीय नियम चुनें।",
-      "Demo ke liye list ka example chunein. Apne nirdeshon ke liye local rules chunein.",
-    );
-  if (
-    /unrepresented|matching medicine record|could not be validated|cannot represent|clarify the/i.test(
-      raw,
-    )
-  )
-    return t(
-      "Part of the transcript needs clarification. Edit the original words and retry.",
-      "निर्देश का कुछ हिस्सा स्पष्ट नहीं है। मूल कथन सुधारकर फिर कोशिश करें।",
-      "Nirdesh ka kuch hissa saaf nahi hai. Mool vaakya sudhaarkar phir koshish karein.",
-    );
-  if (/gemini/i.test(raw))
-    return t(
-      "Gemini could not complete the request. Your words are preserved. Retry or choose local rules.",
-      "Gemini अनुरोध पूरा नहीं कर सका। आपके शब्द सुरक्षित हैं। फिर कोशिश करें या स्थानीय नियम चुनें।",
-      "Gemini request poori nahi kar paaya. Aapke shabd surakshit hain. Phir koshish karein ya local rules chunein.",
-    );
-  if (
-    /storage|fetch|network|reached|request failed|connection|load failed/i.test(
-      raw,
-    )
-  )
-    return t(
-      "Connection unavailable. Your edits are still here. Try again.",
-      "कनेक्शन उपलब्ध नहीं है। आपके बदलाव यहीं हैं। फिर कोशिश करें।",
-      "Connection nahi hai. Aapke badlaav yahin hain. Phir koshish karein.",
-    );
-  return language === "en" && raw
-    ? raw
-    : t(
-        "Check your entries and try again.",
-        "दर्ज जानकारी जाँचकर फिर कोशिश करें।",
-        "Darj jaankaari jaanchkar phir koshish karein.",
-      );
+  if (!(error instanceof AppError))
+    return t("Connection unavailable. Your edits are still here.", "कनेक्शन उपलब्ध नहीं है। आपके बदलाव यहीं हैं।", "Connection nahi hai. Aapke badlaav yahin hain.");
+  if (error.status === 429) {
+    const service = error.code === "LIVE_PROVIDER" ? "Gemini" : "Khurak";
+    return service + " · " + (error.retryAfter ? t(
+      `Request limit reached. Try again in ${error.retryAfter} seconds.`,
+      `अनुरोध सीमा पूरी हुई। ${error.retryAfter} सेकंड बाद कोशिश करें।`,
+      `Request limit poori hui. ${error.retryAfter} second baad koshish karein.`
+    ) : t("Request limit reached. Please try again later.", "सीमा पूरी हुई। थोड़ी देर बाद कोशिश करें।", "Limit poori hui. Thodi der baad koshish karein."));
+  }
+  if (error.code === "LIVE_UNAVAILABLE" || error.code === "REVIEW_BLOCKED")
+    return translatedMessage(language, error.message);
+  const aliases: Record<string,string> = {
+    INVALID_ROWS:"INVALID_REQUEST", INVALID_JSON:"INVALID_REQUEST", TOO_LARGE:"INVALID_REQUEST",
+    INVALID_STATE:"STALE_REVISION", INVALID_EXTRACTION:"LOCAL_CLARIFY", UNREPRESENTED:"LOCAL_CLARIFY",
+    UNACCOUNTED_SOURCE:"LOCAL_CLARIFY", LIVE_TIMEOUT:"LIVE_PROVIDER", LIVE_OFFLINE:"LIVE_PROVIDER"
+  };
+  return t(...(apiErrors[error.code] ?? apiErrors[aliases[error.code]] ?? apiErrors.UNEXPECTED));
 }

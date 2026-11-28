@@ -6,6 +6,8 @@ Draft creation and transcript replacement accept an optional `language` of `hi`,
 
 The shared Zod schemas, TypeScript types and public-card projection live in [lib/domain.ts](../lib/domain.ts). All timestamps in this implementation are UTC Unix **milliseconds**. Revisions start at one and increase on persistent updates. Clinical data is fictional.
 
+**November repair.** The browser now preserves HTTP status, machine-readable error code and Retry-After. A fixed-window 429 from Khurak reports the remaining seconds for that specific bucket. Custom local extraction allows 60 attempts per owner per ten-minute window. Gemini keeps its separate owner and global limits. Local grammar supports evening as an independent named period, timing-first clauses and unresolved unfamiliar package names. Bare numeric label suffixes remain literal.
+
 ## Four records with different readers
 
 | Record | Contents and visibility |

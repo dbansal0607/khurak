@@ -1,5 +1,6 @@
 import {
   blankOccurrence,
+  medicineSchema,
   validAmount,
   type Extraction,
   type Medicine,
@@ -41,6 +42,7 @@ register(
   "afternoon",
   "afternoon|afternoons|noon|dopahar|dopaher|dophar|दोपहर",
 );
+register("slot", "evening", "evening|evenings|shaam|sham|शाम|संध्या");
 register("slot", "night", "night|nightly|bedtime|raat|rat|रात");
 register(
   "unit",
@@ -110,7 +112,7 @@ register(
 register(
   "unknown",
   "",
-  "some|something|this|that|my|his|her|it|i|we|he|she|patient|doctor|water|food|fever|pain|headache|breakfast|lunch|dinner|walk|exercise|drink|eat|rest|unknown|unnamed|which|what|meri|meri wali|woh|wo|वह|वो|वाली|यह|मुझे|पानी|खाना|दर्द|बुखार|गोला",
+  "some|something|this|that|my|his|her|it|i|we|he|she|patient|doctor|water|food|fever|pain|headache|breakfast|lunch|dinner|walk|exercise|drink|eat|rest|unknown|unnamed|which|what|meri|meri wali|wali|wala|waali|dusri|other|another|woh|wo|वह|वो|वाली|यह|मुझे|पानी|खाना|दर्द|बुखार|गोला",
 );
 
 const counts = [
@@ -185,6 +187,8 @@ const knownSingleNames = new Set([
   "टेल्मा",
   "paracetamol",
   "पैरासिटामोल",
+  "shelcal",
+  "शेलकाल",
   "pan",
   "पैन",
 ]);
@@ -250,6 +254,11 @@ function head(
   const named = i > 0;
   // "Take one tablet of Zedara ..." carries a dose before its literal package name.
   let prefix: Token[] = [];
+  // Timing-first clauses retain the literal name and the original source offsets.
+  if (part[i]?.kind === "slot") {
+    prefix.push(part[i++]);
+    while (part[i]?.kind === "filler") i++;
+  }
   if (
     part[i]?.kind === "number" &&
     part[i + 1]?.kind === "unit" &&
@@ -481,7 +490,12 @@ function buildMedicine(
     corrections: string[] = [];
   let frequency: number | undefined;
   let pendingCorrection = false;
-  let identityConflict = false;
+  let identityConflict = !knownSingleNames.has(g.name.toLowerCase().split(/\s+/)[0]);
+  if (identityConflict) warnings.push({
+    en: "Unrecognized package name. Check its exact spelling on the prescription and package.",
+    hi: "पैक का नाम अपरिचित है। पर्चे और पैक से सही नाम जाँचें।",
+    hinglish: "Pack ka naam anjaan hai. Parchi aur pack se sahi naam jaanchein."
+  }[language]);
   let doses: Occurrence[] = [];
   for (const part of g.parts) {
     if (part.some((t) => t.kind === "conflict")) {
@@ -659,7 +673,10 @@ export function extractLocal(
   );
   return {
     mode: "local",
-    rows: result.map((r) => r.row),
+    rows: result.map(({row}) => {
+      const parsed = medicineSchema.safeParse(row);
+      return parsed.success ? parsed.data : fail();
+    }),
     evidence: result.map((r) => r.evidence),
   };
 }

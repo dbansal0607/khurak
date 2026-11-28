@@ -20,7 +20,7 @@ test("three languages, optional provider and editable custom transcript with blo
   await page.getByRole("button", { name: "Local rules" }).click();
   await page
     .getByLabel("Medicine instructions")
-    .fill("Zedara one tablet at night, skip every other day.");
+    .fill("Telma one tablet at night, skip every other day.");
   await page.getByRole("button", { name: "Build card" }).click();
   await expect(page.locator("main [role=alert]")).toBeVisible();
   await expect(page.getByLabel("Medicine instructions")).toHaveValue(
@@ -174,7 +174,7 @@ test("Hinglish free-form handoff and mobile microphone fallback", async ({
   await home(page, "hinglish");
   await page
     .getByLabel("Dawai ke nirdesh")
-    .fill("Zedara subah ek goli khaali pet");
+    .fill("Telma subah ek goli khaali pet");
   await page.getByRole("button", { name: "Browser mic" }).click();
   await expect(page.getByText(/Browser mic nahi mil raha/)).toBeVisible();
   expect(
@@ -195,7 +195,7 @@ test("Hinglish free-form handoff and mobile microphone fallback", async ({
   const url = await page.locator("input[readonly]").inputValue();
   await page.goto(url);
   await page.getByRole("button",{name:"Saare nirdesh suniye"}).click();
-  await expect(page.locator("body")).toHaveAttribute("data-spoken", /Gola.*Zedara.*1 goli.*Khaali pet/);
+  await expect(page.locator("body")).toHaveAttribute("data-spoken", /Gola.*Telma.*1 goli.*Khaali pet/);
   await expect(page.locator(".dose-card")).toContainText("Khaali pet");
   await expect(page.getByLabel("Maine dawai le li")).toBeVisible();
   await expect(
@@ -219,7 +219,7 @@ test("English reminder fires only with consent and stops for the reported occurr
   };
   let draft = await write("", {
     language: "en",
-    transcript: "Zedara one tablet at 14:00",
+    transcript: "Telma one tablet at 14:00",
   });
   const path = "/" + draft.id;
   draft = await write(path + "/extract", {
@@ -274,4 +274,15 @@ test("English reminder fires only with consent and stops for the reported occurr
     "data-notified",
     "yes",
   );
+});
+test("reported Local rules sentence reaches CHECK with the literal unknown package", async ({page})=>{
+  await home(page,"en");
+  await page.getByRole("button",{name:"Local rules"}).click();
+  await page.getByLabel("Medicine instructions").fill("Dolo 650 in the morning and Pentos X 45 in the evening");
+  const response = page.waitForResponse(r=>r.url().endsWith("/extract"));
+  await page.getByRole("button",{name:"Build card"}).click();
+  expect((await response).status()).toBe(200);
+  await expect(page.getByRole("heading",{name:"Pentos X 45"})).toBeVisible();
+  await expect(page.getByText(/Evening ·/)).toBeVisible();
+  await expect(page.getByRole("button",{name:"Verify and publish"})).toBeDisabled();
 });

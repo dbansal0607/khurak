@@ -16,6 +16,8 @@ docker compose up --build
 
 Open [Khurak on localhost](http://localhost:3000). Both commands work without a .env file, account or API key. The named volume `khurak_data` preserves published cards across container recreation. Use `docker compose down` to stop the stack and retain the volume.
 
+Local rules also accepts “Dolo 650 in the morning and Pentos X 45 in the evening”. CHECK retains both literal package names, flags the unfamiliar name and leaves dose quantities open. A clarification displays the returned validation error. A real quota response shows its retry window.
+
 ## Try a handoff
 
 1. **BOLO.** Select Hindi, English or Hinglish. For a repeatable example, choose **Use a sample → Exact times & different doses** in English. For a custom fictional example try `Zedara one tablet at 08:30 and half a tablet at 20:15 after food for five days`. Optional contacts identify the recipient and callback.

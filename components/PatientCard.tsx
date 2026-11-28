@@ -10,6 +10,7 @@ import {
   Phone,
   Sun,
   Sunrise,
+  Sunset,
 } from "lucide-react";
 import { markers, shapeLabel, spokenLine, timingLabel, type Card } from "@/lib/domain";
 import { languageOf, pick, type Language } from "@/lib/language";
@@ -26,6 +27,7 @@ import styles from "./Wallet.module.css";
 const icons = {
   morning: Sunrise,
   afternoon: Sun,
+  evening: Sunset,
   night: Moon,
   clock: Clock3,
   prn: HandHeart,

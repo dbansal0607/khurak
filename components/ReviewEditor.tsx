@@ -456,6 +456,7 @@ function MedicineEditor({
     "": t("Choose timing", "समय चुनें", "Samay chunein"),
     morning: t("Morning", "सुबह", "Subah"),
     afternoon: t("Afternoon", "दोपहर", "Dopahar"),
+    evening: t("Evening", "शाम", "Shaam"),
     night: t("Night", "रात", "Raat"),
     clock: t("Exact local time", "घड़ी का तय समय", "Ghadi ka tay samay"),
     prn: t("As needed", "ज़रूरत पर", "Zaroorat par"),

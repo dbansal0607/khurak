@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AudioLines,
@@ -19,7 +19,18 @@ import { DictateButton } from "./Speech";
 import { useContacts } from "./ContactContext";
 import { samples } from "@/lib/samples";
 import { draftRequest } from "@/lib/client";
-import { phonePattern, type Draft, type Mode } from "@/lib/domain";
+import { type Draft, type Mode } from "@/lib/domain";
+import { languageOf, type Language } from "@/lib/language";
+import { normalizePhone } from "@/lib/sharing";
+import {
+  languageLabels,
+  modeName,
+  preferenceKey,
+  requestError,
+  sampleName,
+  translatedMessage,
+  ui,
+} from "@/lib/ui-copy";
 
 export function Bolo({
   liveUnavailable,
@@ -28,45 +39,99 @@ export function Bolo({
   liveUnavailable: string;
   initial?: Draft | null;
 }) {
-  const router = useRouter(),
-    contacts = useContacts(),
-    textField = useRef<HTMLTextAreaElement>(null),
-    dialog = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
+  const contacts = useContacts();
+  const textField = useRef<HTMLTextAreaElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const resumeContacts = initial?.id === contacts.draftId;
-  const [patient,setPatient]=useState(resumeContacts?contacts.patient:"");
-  const [pharmacist,setPharmacist]=useState(resumeContacts?contacts.pharmacist:"");
-  const [text, setText] = useState(initial?.transcript || ""),
-    [mode, setMode] = useState<Mode>(initial?.extraction?.mode || "demo"),
-    [draft, setDraft] = useState<Draft | null>(initial),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  function choose(i: number) {
+  const [patient, setPatient] = useState(
+    resumeContacts ? contacts.patient : "",
+  );
+  const [pharmacist, setPharmacist] = useState(
+    resumeContacts ? contacts.pharmacist : "",
+  );
+  const [language, setLanguage] = useState<Language>(
+    languageOf(initial?.language),
+  );
+  const [text, setText] = useState(initial?.transcript || "");
+  const [mode, setMode] = useState<Mode>(initial?.extraction?.mode || "local");
+  const [draft, setDraft] = useState<Draft | null>(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const t = ui(language);
+
+  useEffect(() => {
+    if (!initial) {
+      try {
+        setLanguage(languageOf(localStorage.getItem(preferenceKey)));
+      } catch {
+        /* Storage is optional. */
+      }
+    }
+  }, [initial]);
+
+  function selectLanguage(next: Language) {
+    setLanguage(next);
+    setError("");
+    try {
+      localStorage.setItem(preferenceKey, next);
+    } catch {
+      /* Selection still applies to this card. */
+    }
+  }
+
+  function updateText(value: string) {
+    setText(value);
+    setError("");
+    if (mode !== "gemini")
+      setMode(
+        samples.some((sample) => sample.text === value.trim())
+          ? "demo"
+          : "local",
+      );
+  }
+
+  function choose(index: number) {
     if (
       text.trim() &&
-      text !== samples[i].text &&
+      text !== samples[index].text &&
       !window.confirm(
-        "Replace the current transcript with this fictional example?",
+        t(
+          "Replace the current transcript with this example?",
+          "मौजूदा निर्देशों की जगह यह उदाहरण रखें?",
+          "Maujooda nirdesh ki jagah yeh example rakhein?",
+        ),
       )
     )
       return;
-    setText(samples[i].text);
+    setText(samples[index].text);
+    setMode("demo");
     setError("");
     dialog.current?.close();
     textField.current?.focus();
   }
+
   async function create() {
     if (!text.trim()) {
-      setError("Speak, type or choose a fictional sample first.");
+      setError(
+        t(
+          "Speak, type or choose a fictional sample first.",
+          "पहले निर्देश बोलें, लिखें या कोई काल्पनिक उदाहरण चुनें।",
+          "Pehle nirdesh bolein, likhein ya koi kalpanik example chunein.",
+        ),
+      );
       textField.current?.focus();
       return;
     }
-    if (
-      [patient, pharmacist].some(
-        (p) => p && !phonePattern.test(p),
-      )
-    ) {
+    const patientNumber = patient.trim() ? normalizePhone(patient) : "";
+    const pharmacyNumber = pharmacist.trim() ? normalizePhone(pharmacist) : "";
+    if (patientNumber === null || pharmacyNumber === null) {
       setError(
-        "Enter phone numbers with a country code, for example +91 followed by 10 digits.",
+        t(
+          "Enter a valid phone number with its country code, for example +91 followed by ten digits.",
+          "देश कोड सहित सही फ़ोन नंबर लिखें, जैसे +91 के बाद दस अंक।",
+          "Country code ke saath sahi phone number likhein, jaise +91 ke baad das ank.",
+        ),
       );
       return;
     }
@@ -74,29 +139,45 @@ export function Bolo({
     setError("");
     try {
       let d = draft;
-      if (!d) d = await draftRequest("", "POST", { transcript: text });
-      else if (d.transcript !== text || d.state !== "DRAFT")
+      if (!d)
+        d = await draftRequest("", "POST", { transcript: text, language });
+      else if (
+        d.transcript !== text ||
+        languageOf(d.language) !== language ||
+        d.state !== "DRAFT"
+      )
         d = await draftRequest("/" + d.id, "PATCH", {
           revision: d.revision,
           transcript: text,
+          language,
         });
       setDraft(d);
-      contacts.remember(d.id,patient,pharmacist);
+      contacts.remember(d.id, patientNumber, pharmacyNumber);
       await draftRequest("/" + d.id + "/extract", "POST", {
         revision: d.revision,
         mode,
       });
       router.push("/check/" + d.id);
     } catch (e) {
-      setError((e as Error).message);
+      setError(requestError(language, e));
       setBusy(false);
     }
   }
+
   return (
     <Workspace
+      language={language}
       step={0}
-      title="Create a medicine card"
-      intro="Speak the instructions, check each package and share a guide your patient can read or hear."
+      title={t(
+        "Create a medicine card",
+        "दवा का कार्ड बनाएँ",
+        "Dawai ka card banaayein",
+      )}
+      intro={t(
+        "Speak the instructions, check each package and share a guide your patient can read or hear.",
+        "निर्देश बोलें, हर पैक जाँचें और मरीज़ को पढ़ने या सुनने के लिए कार्ड भेजें।",
+        "Nirdesh bolein, har pack jaanchein aur patient ko padhne ya sunne ke liye card bhejein.",
+      )}
     >
       <div className="editor-grid">
         <section className="panel transcript-panel">
@@ -105,17 +186,34 @@ export function Bolo({
               <AudioLines />
             </span>
             <div>
-              <h2>Prescription transcript</h2>
-              <p>Dictate or type the instructions in Hinglish.</p>
+              <h2>
+                {t(
+                  "Prescription transcript",
+                  "पर्चे के निर्देश",
+                  "Parchi ke nirdesh",
+                )}
+              </h2>
+              <p>
+                {t(
+                  "Dictate or type the fictional prescription.",
+                  "काल्पनिक पर्चे के निर्देश बोलें या लिखें।",
+                  "Kalpanik parchi ke nirdesh bolein ya likhein.",
+                )}
+              </p>
             </div>
           </div>
           <div className="input-top">
-            <label htmlFor="transcript">Medicine instructions</label>
+            <label htmlFor="transcript">
+              {t("Medicine instructions", "दवा के निर्देश", "Dawai ke nirdesh")}
+            </label>
             <button
+              type="button"
               className="text-button"
+              disabled={busy}
               onClick={() => dialog.current?.showModal()}
             >
-              <BookOpen size={16} /> Use a sample
+              <BookOpen size={16} />
+              {t("Use a sample", "उदाहरण चुनें", "Example chunein")}
             </button>
           </div>
           <div className="textarea-shell">
@@ -123,17 +221,20 @@ export function Bolo({
               id="transcript"
               ref={textField}
               value={text}
-              disabled={busy}
-              onChange={(e) => {
-                setText(e.target.value);
-                setError("");
-              }}
               maxLength={4000}
-              placeholder="Thyronorm subah khaali pet, Telma raat ko…"
+              disabled={busy}
+              onChange={(e) => updateText(e.target.value)}
+              placeholder={t(
+                "Type or dictate a medicine name and its instructions…",
+                "दवा का नाम और उसके निर्देश बोलें या लिखें…",
+                "Dawai ka naam aur uske nirdesh bolein ya likhein…",
+              )}
             />
             <div className="textarea-tools">
               <DictateButton
+                language={language}
                 onWords={(words) => {
+                  if (busy) return;
                   const el = textField.current;
                   const start = el?.selectionStart ?? text.length,
                     end = el?.selectionEnd ?? start;
@@ -141,7 +242,7 @@ export function Bolo({
                     (start && !/\s/.test(text[start - 1]) ? " " : "") +
                     words +
                     (end < text.length ? " " : "");
-                  setText(
+                  updateText(
                     (text.slice(0, start) + insert + text.slice(end)).slice(
                       0,
                       4000,
@@ -156,20 +257,24 @@ export function Bolo({
                   });
                 }}
               />
-              <small>{text.length.toLocaleString()} / 4,000</small>
+              <small>{text.length} / 4,000</small>
             </div>
           </div>
           <div className="tip">
             <Mic size={19} />
             <div>
-              <strong>Using Wispr Flow?</strong> Focus the field, hold your Flow
-              shortcut and speak. Release to insert your words. The browser mic
-              uses your browser’s speech service.
+              <strong>Wispr Flow</strong> ·{" "}
+              {t(
+                "Focus the field, hold your Flow shortcut and speak. Release to insert your words. The browser mic uses a separate speech service.",
+                "निर्देशों वाले बॉक्स में क्लिक करें। Flow का शॉर्टकट दबाकर बोलें और लिखने के लिए छोड़ें। ब्राउज़र माइक अलग सेवा का उपयोग करता है।",
+                "Field par click karein. Flow ka shortcut dabaakar bolein aur likhne ke liye chhodein. Browser mic apni speech service use karta hai.",
+              )}
             </div>
           </div>
           <div className="form-bottom">
             <span className="quiet">
-              <FileText size={15} /> Up to 6 medicines
+              <FileText size={15} />
+              {t("Up to 6 medicines", "अधिकतम 6 दवाएँ", "Adhiktam 6 dawaiyaan")}
             </span>
             <button
               type="button"
@@ -178,7 +283,13 @@ export function Bolo({
               onClick={create}
             >
               <Sparkles size={17} />
-              {busy ? "Preparing review…" : "Banao · Build card"}
+              {busy
+                ? t(
+                    "Preparing review…",
+                    "जाँच तैयार हो रही है…",
+                    "Review taiyaar ho raha hai…",
+                  )
+                : t("Build card", "कार्ड बनाएँ", "Card banaayein")}
             </button>
           </div>
           {error && (
@@ -192,45 +303,87 @@ export function Bolo({
             <span className="tile">
               <SlidersHorizontal />
             </span>
-            <h2>Card settings</h2>
+            <h2>{t("Card settings", "कार्ड की सेटिंग", "Card ki settings")}</h2>
           </div>
           <label htmlFor="locale">
-            <Globe2 size={16} /> Patient language
+            <Globe2 size={16} />
+            {t(
+              "App and card language",
+              "ऐप और कार्ड की भाषा",
+              "App aur card ki bhasha",
+            )}
           </label>
-          <select id="locale" defaultValue="hi">
-            <option value="hi">हिन्दी · Hindi</option>
-            <option disabled>मराठी · Pending review</option>
-            <option disabled>தமிழ் · Pending review</option>
-            <option disabled>বাংলা · Pending review</option>
+          <select
+            id="locale"
+            disabled={busy}
+            value={language}
+            onChange={(e) => selectLanguage(languageOf(e.target.value))}
+          >
+            {Object.entries(languageLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
           <fieldset className="mode">
-            <legend>Extraction mode</legend>
+            <legend>
+              {t(
+                "Extraction mode",
+                "निर्देश समझने का तरीका",
+                "Nirdesh samajhne ka tareeka",
+              )}
+            </legend>
             <div className="segmented">
-              {(["demo", "gemini"] as const).map((m) => (
+              {(["local", "demo", "gemini"] as const).map((m) => (
                 <button
+                  disabled={busy}
                   type="button"
                   key={m}
                   aria-pressed={m === mode}
                   className={m === mode ? "selected" : ""}
-                  onClick={() => setMode(m)}
+                  onClick={() => {
+                    setMode(m);
+                    setError("");
+                  }}
                 >
-                  {m === "demo" ? "Demo Mode" : "Live Gemini"}
+                  {modeName(language, m)}
                 </button>
               ))}
             </div>
             <small>
               {mode === "demo"
-                ? "Uses the listed fictional examples."
-                : liveUnavailable ||
-                  "Uses the server’s configured Gemini model."}
+                ? t(
+                    "Matches the listed fictional examples.",
+                    "सूची में दिए काल्पनिक उदाहरणों को पहचानता है।",
+                    "List mein diye kalpanik examples ko pehchaanta hai.",
+                  )
+                : mode === "local"
+                  ? t(
+                      "Use your own words without an API key. Check every detail against the source.",
+                      "बिना API कुंजी अपने शब्दों में निर्देश लिखें। हर विवरण पर्चे से मिलाएँ।",
+                      "Bina API key apne shabdon mein nirdesh likhein. Har detail parchi se milaayein.",
+                    )
+                  : liveUnavailable
+                    ? translatedMessage(language, liveUnavailable)
+                    : t(
+                        "Sends the fictional transcript to Gemini.",
+                        "काल्पनिक निर्देश Gemini को भेजता है।",
+                        "Kalpanik nirdesh Gemini ko bhejta hai.",
+                      )}
             </small>
           </fieldset>
           <details className="contacts">
             <summary>
-              <Contact size={17} /> Optional contacts <ChevronDown size={15} />
+              <Contact size={17} />
+              {t("Optional contacts", "वैकल्पिक संपर्क", "Vaikalpik contacts")}
+              <ChevronDown size={15} />
             </summary>
             <label>
-              Patient WhatsApp
+              {t(
+                "Patient WhatsApp",
+                "मरीज़ का WhatsApp",
+                "Patient ka WhatsApp",
+              )}
               <input
                 type="tel"
                 placeholder="+91…"
@@ -239,7 +392,11 @@ export function Bolo({
               />
             </label>
             <label>
-              Pharmacist phone
+              {t(
+                "Pharmacist phone",
+                "फ़ार्मासिस्ट का फ़ोन",
+                "Pharmacist ka phone",
+              )}
               <input
                 type="tel"
                 placeholder="+91…"
@@ -250,27 +407,45 @@ export function Bolo({
           </details>
           <div className="settings-note">
             <Info size={15} />
-            <span>Drafts and shared cards each last seven days.</span>
+            <span>
+              {t(
+                "Drafts and shared cards each last seven days.",
+                "ड्राफ़्ट और साझा कार्ड दोनों की अवधि सात दिन है।",
+                "Draft aur shared card dono ki avadhi saat din hai.",
+              )}
+            </span>
           </div>
         </aside>
       </div>
-      <dialog className="dialog" ref={dialog}>
+      <dialog ref={dialog} className="dialog" aria-labelledby="samples-title">
         <div className="dialog-top">
           <BookOpen />
           <button
             autoFocus
-            aria-label="Close samples"
+            aria-label={t(
+              "Close samples",
+              "उदाहरण बंद करें",
+              "Examples band karein",
+            )}
             onClick={() => dialog.current?.close()}
           >
             <X />
           </button>
         </div>
-        <h2>Fictional samples</h2>
-        <p>Choose the transcript to place in BOLO.</p>
+        <h2 id="samples-title">
+          {t("Fictional samples", "काल्पनिक उदाहरण", "Kalpanik examples")}
+        </h2>
+        <p>
+          {t(
+            "Choose an example to put in the transcript field.",
+            "निर्देशों वाले बॉक्स में रखने के लिए उदाहरण चुनें।",
+            "Nirdeshon ke box mein rakhne ke liye example chunein.",
+          )}
+        </p>
         <div className="sample-list">
           {samples.map((s, i) => (
             <button key={s.title} onClick={() => choose(i)}>
-              <strong>{s.title}</strong>
+              <strong>{sampleName(language, s.title)}</strong>
               <span>{s.text}</span>
             </button>
           ))}

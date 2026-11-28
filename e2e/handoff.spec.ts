@@ -1,85 +1,88 @@
 import { test, expect, type Page } from "@playwright/test";
 import { samples } from "../lib/samples";
 
-async function choose(page: Page, title: string) {
-  await page.getByRole("button", { name: "Use a sample" }).click();
-  await page.getByRole("button", { name: new RegExp("^" + title) }).click();
+async function home(page: Page, language = "en") {
+  await page.goto("/");
+  await page.locator("#locale").selectOption(language);
 }
-test("keyless home, unsupported transcript and actual blocking review", async ({
+
+test("three languages, optional provider and editable custom transcript with blockers", async ({
   page,
 }, info) => {
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Create a medicine card" }),
-  ).toBeVisible();
-  await page.screenshot({
-    path: info.outputPath("desktop.png"),
-    fullPage: true,
-  });
+  await expect(page.locator("#locale")).toHaveValue("hi");
+  await expect(page.locator("#locale option")).toHaveCount(3);
+  await page.locator("#locale").selectOption("en");
   await page.getByRole("button", { name: "Live Gemini" }).click();
   await expect(page.getByText("Key not configured.")).toBeVisible();
-  await page.getByRole("button", { name: "Demo Mode" }).click();
+  await page.getByRole("button", { name: "Local rules" }).click();
   await page
     .getByLabel("Medicine instructions")
-    .fill("An unsupported fictional example");
-  await page.getByRole("button", { name: "Banao · Build card" }).click();
-  await expect(page.locator("main").getByRole("alert")).toContainText(
-    "listed fictional examples",
-  );
+    .fill("Zedara one tablet at night, skip every other day.");
+  await page.getByRole("button", { name: "Build card" }).click();
+  await expect(page.locator("main [role=alert]")).toBeVisible();
   await expect(page.getByLabel("Medicine instructions")).toHaveValue(
-    "An unsupported fictional example",
+    /skip every other day/,
   );
-  page.once("dialog", (d) => d.accept());
-  await choose(page, "Three medicines");
-  await page.getByRole("button", { name: "Banao · Build card" }).click();
+  await page.getByLabel("Medicine instructions").fill(samples[0].text);
+  await page.screenshot({ path: info.outputPath("desktop.png") });
+  await page.getByRole("button", { name: "Build card" }).click();
   await expect(
     page.getByRole("heading", { name: "Check each medicine" }),
   ).toBeVisible();
+  await page.screenshot({ path: info.outputPath("review.png") });
+  await page.getByRole("button", { name: /Edit medicine 3/ }).click();
   await expect(
     page.getByText("Duration corrected from 3 to 5 days."),
   ).toBeVisible();
   await page.getByLabel("I checked the dummy packages").check();
-  await page.getByRole("button", { name: "Verify review" }).click();
-  await expect(page.getByRole("status")).toContainText("Confirm the package");
-  await expect(page.getByRole("button", { name: "Publish card" })).toHaveCount(
-    0,
-  );
+  await expect(
+    page.getByRole("button", { name: "Verify and publish" }),
+  ).toBeDisabled();
   await page.getByRole("link", { name: "Edit transcript in BOLO" }).click();
   await expect(page.getByLabel("Medicine instructions")).toHaveValue(
     samples[0].text,
   );
 });
-test("exact times, distinct amounts, one printed label and anonymous Hindi card", async ({
+
+test("published Hindi wallet matches its label, supports completion, opt-in reminders and no-script reading", async ({
   page,
   browser,
 }, info) => {
-  await page.goto("/");
-  await choose(page, "Exact times");
-  await page.getByRole("button", { name: "Banao · Build card" }).click();
-  await expect(page.getByLabel("Local clock time").first()).toHaveValue(
-    "08:30",
-  );
-  await page.getByLabel("Local clock time").last().fill("21:45");
+  await home(page, "hi");
+  await page.getByRole("button", { name: "उदाहरण चुनें" }).click();
+  await page.getByRole("button", { name: /तय समय और अलग-अलग खुराकें/ }).click();
+  await page.getByRole("button", { name: "कार्ड बनाएँ" }).click();
+  await expect(page.getByLabel("स्थानीय समय")).toHaveCount(0);
+  await page.getByRole("button", { name: /दवा बदलें 1/ }).click();
+  await page.getByLabel("स्थानीय समय").last().fill("21:45");
   await page
-    .getByLabel("What did you confirm")
-    .fill(
-      "Compared both local times and amounts with the fictional package sheet.",
-    );
-  await page.getByLabel("I matched this package").check();
-  await page.getByLabel("I checked the dummy packages").check();
-  await page.getByRole("button", { name: "Verify review" }).click();
-  await page.getByRole("button", { name: "Publish card" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Your card is ready" }),
-  ).toBeVisible();
+    .getByLabel("पर्चे से क्या मिलाया या सुधारा?")
+    .fill("Matched both times with the fictional package.");
+  await page.getByLabel(/मैंने डेमो पैक/).check();
+  await page.getByRole("button", { name: "जाँचकर प्रकाशित करें" }).click();
   await expect(page.locator(".print-label")).toHaveCount(1);
-  await expect(
-    page.getByRole("button", { name: "Open WhatsApp" }),
-  ).toBeDisabled();
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".print-label")).toBeVisible();
   await page.emulateMedia({ media: "screen" });
-  const url = await page.getByLabel("Card link").inputValue();
+  await expect(
+    page.getByRole("button", { name: "WhatsApp पर भेजें" }),
+  ).toBeDisabled();
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async () => {
+          throw new Error("Denied");
+        },
+      },
+      configurable: true,
+    }),
+  );
+  await page.getByRole("button", { name: "लिंक कॉपी करें" }).click();
+  await expect(
+    page.getByText("लिंक चुन लिया है। डिवाइस पर कॉपी करें।"),
+  ).toBeVisible();
+  const url = await page.locator("input[readonly]").inputValue();
   const anonymous = await browser.newContext({
     viewport: { width: 360, height: 800 },
   });
@@ -95,27 +98,43 @@ test("exact times, distinct amounts, one printed label and anonymous Hindi card"
     }),
   );
   await phone.goto(url);
-  await expect(phone.locator(".dose-card")).toHaveCount(2);
-  await expect(phone.locator(".dose-card").first()).toContainText("08:30 बजे");
-  await expect(phone.locator(".dose-card").first()).toContainText("1 गोली");
-  await expect(phone.locator(".dose-card").last()).toContainText("21:45 बजे");
-  await expect(phone.locator(".dose-card").last()).toContainText("1/2 गोली");
+  const wallet = phone.getByRole("region", { name: "Demo A", exact: true });
+  await expect(wallet).toHaveCount(1);
+  await expect(wallet.locator(".dose-card")).toHaveCount(2);
+  await expect(wallet.locator(".dose-card").last()).toContainText("21:45 बजे");
+  await expect(wallet.locator(".dose-card").last()).toContainText("1/2 गोली");
   await phone.getByRole("button", { name: "सभी निर्देश सुनिए" }).click();
-  await expect(phone.getByRole("status")).toContainText(
-    "हिंदी आवाज़ उपलब्ध नहीं है",
-  );
-  await expect(phone.getByText(samples[4].text)).toHaveCount(0);
+  await expect(phone.getByText(/हिंदी आवाज़ उपलब्ध नहीं है/)).toBeVisible();
+  const checks = wallet.getByRole("checkbox");
+  await checks.first().check();
+  await expect(wallet.getByText(/शाबाश!/)).toBeVisible();
+  await phone.reload();
+  await expect(checks.first()).toBeChecked();
+  await expect(checks.last()).not.toBeChecked();
+  await checks.first().uncheck();
+  await expect(wallet.getByText(/शाबाश!/)).toHaveCount(0);
+  await phone.getByLabel("कार्ड पर अनुस्मारक चालू करें").check();
+  await phone.getByLabel("कब याद दिलाएँ").selectOption("quarter");
+  await expect(
+    phone.getByRole("heading", { name: "आने वाले अनुस्मारक" }),
+  ).toBeVisible();
+  await phone.getByLabel("कार्ड पर अनुस्मारक चालू करें").uncheck();
   expect(
     await phone.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
+      () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBeTruthy();
-  await phone.screenshot({
-    path: info.outputPath("patient-mobile.png"),
-    fullPage: true,
-  });
-  const privateUrl = page.url();
-  const privateResponse = await phone.goto(privateUrl);
+  // The accelerated timeline never changes the real patient journal.
+  await phone.getByText("अनुस्मारक का डेमो देखें").click();
+  await phone.getByRole("button", { name: "डेमो चलाएँ" }).click();
+  await expect(
+    phone.getByRole("status").filter({ hasText: "13:45" }),
+  ).toBeVisible();
+  await expect(checks.first()).not.toBeChecked();
+  await phone.getByRole("button", { name: "डेमो रोकें" }).click();
+  await phone.evaluate(() => scrollTo(0, 0));
+  await phone.screenshot({ path: info.outputPath("patient-mobile.png") });
+  const privateResponse = await phone.goto(page.url());
   expect(privateResponse?.status()).toBe(404);
   await anonymous.close();
   const plain = await browser.newContext({ javaScriptEnabled: false });
@@ -124,7 +143,8 @@ test("exact times, distinct amounts, one printed label and anonymous Hindi card"
   await expect(plainPage.getByText("21:45 बजे")).toBeVisible();
   await plain.close();
 });
-test("mobile home reflows and browser microphone failure preserves input", async ({
+
+test("Hinglish free-form handoff and mobile microphone fallback", async ({
   page,
 }, info) => {
   await page.setViewportSize({ width: 360, height: 780 });
@@ -134,15 +154,12 @@ test("mobile home reflows and browser microphone failure preserves input", async
       value: undefined,
     });
   });
-  await page.goto("/");
-  await page.getByLabel("Medicine instructions").fill("Fictional transcript");
-  await page.getByRole("button", { name: /Browser mic|ब्राउज़र माइक/ }).click();
-  await expect(page.getByRole("status")).toContainText(
-    /Browser mic unavailable|ब्राउज़र माइक उपलब्ध नहीं है/,
-  );
-  await expect(page.getByLabel("Medicine instructions")).toHaveValue(
-    "Fictional transcript",
-  );
+  await home(page, "hinglish");
+  await page
+    .getByLabel("Dawai ke nirdesh")
+    .fill("Zedara subah ek goli khaali pet");
+  await page.getByRole("button", { name: "Browser mic" }).click();
+  await expect(page.getByText(/Browser mic nahi mil raha/)).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -152,4 +169,90 @@ test("mobile home reflows and browser microphone failure preserves input", async
     path: info.outputPath("home-mobile.png"),
     fullPage: true,
   });
+  await page.getByRole("button", { name: "Card banaayein" }).click();
+  await expect(
+    page.getByRole("button", { name: /Dawai badlein 1/ }),
+  ).toBeVisible();
+  await page.getByLabel(/Maine demo pack/).check();
+  await page.getByRole("button", { name: "Jaanchkar publish karein" }).click();
+  const url = await page.locator("input[readonly]").inputValue();
+  await page.goto(url);
+  await expect(page.locator(".dose-card")).toContainText("Khaali pet");
+  await expect(page.getByLabel("Maine dawai le li")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Dose reminders" }),
+  ).toHaveCount(0);
+});
+
+test("English reminder fires only with consent and stops for the reported occurrence", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const write = async (path: string, data: unknown, method = "POST") => {
+    const response = await request.fetch("/api/drafts" + path, {
+      method,
+      data,
+      headers: { origin: baseURL! },
+    });
+    expect(response.ok()).toBeTruthy();
+    return response.json();
+  };
+  let draft = await write("", {
+    language: "en",
+    transcript: "Zedara one tablet at 14:00",
+  });
+  const path = "/" + draft.id;
+  draft = await write(path + "/extract", {
+    mode: "local",
+    revision: draft.revision,
+  });
+  draft.review.rows[0].matched = true;
+  draft = await write(
+    path,
+    { review: draft.review, revision: draft.revision },
+    "PATCH",
+  );
+  draft = await write(path + "/verify", {
+    revision: draft.revision,
+    assertedDemoReview: true,
+  });
+  draft = await write(path + "/publish", { revision: draft.revision });
+  const noon = new Date();
+  noon.setDate(noon.getDate() + 1);
+  noon.setHours(13, 44, 55, 0);
+  await page.clock.install({ time: noon });
+  await page.clock.pauseAt(new Date(noon.getTime() + 100));
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "Notification", {
+      value: class {
+        static permission = "default";
+        static async requestPermission() {
+          this.permission = "granted";
+          return "granted";
+        }
+        constructor() {
+          document.body.dataset.notified = "yes";
+        }
+      },
+    }),
+  );
+  await page.goto("/c/" + draft.cardToken);
+  await expect(page.getByLabel("Enable in-app reminders")).not.toBeChecked();
+  await page.getByLabel("Enable in-app reminders").check();
+  await page.getByLabel("When to remind me").selectOption("quarter");
+  await page
+    .getByRole("button", { name: "Enable device notifications" })
+    .click();
+  await page.clock.runFor(5200);
+  await expect(page.getByText("Dose reminder", { exact: true })).toBeVisible();
+  await expect(page.locator("body")).toHaveAttribute("data-notified", "yes");
+  await page.getByLabel("I took this dose").check();
+  await expect(page.getByText("Dose reminder", { exact: true })).toHaveCount(0);
+  await page.evaluate(() => delete document.body.dataset.notified);
+  await page.clock.runFor(5 * 60 * 1000);
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-notified",
+    "yes",
+  );
 });

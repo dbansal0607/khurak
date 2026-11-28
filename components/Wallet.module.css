@@ -1,0 +1,183 @@
+.wallet {
+  color: #163f39;
+  background: #fffaf0;
+  border-radius: 22px;
+  padding: clamp(14px, 4vw, 32px);
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.intro,
+.doseHead,
+.details summary,
+.reminders h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.intro {
+  justify-content: space-between;
+}
+.provenance,
+.today,
+.privacy {
+  color: #466157;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.wallet h2,
+.medicine h3 {
+  font-size: clamp(28px, 5vw, 40px);
+  line-height: 1.25;
+  margin: 0;
+}
+.medicine {
+  border: 1px solid #b8cdc2;
+  background: #fffef9;
+  border-radius: 24px;
+  box-shadow: 0 6px 18px #284e3e0d;
+  overflow: hidden;
+}
+.identity {
+  padding: 22px;
+  background: linear-gradient(115deg, #dceee0, #fcf5dd);
+  display: grid;
+  gap: 10px;
+}
+.identity :global(.marker) {
+  width: max-content;
+  max-width: 100%;
+}
+.identity :global(.marker span),
+.identity :global(.marker strong),
+.identity :global(.marker b) {
+  font-size: 30px;
+}
+.strength,
+.direction,
+.doseHead strong,
+.completion label {
+  font-size: 28px;
+  line-height: 1.4;
+}
+.next,
+.details,
+.dose,
+.reminders {
+  padding: clamp(14px, 3vw, 22px);
+}
+.next,
+.doseHead strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.next strong { font-size: 28px; line-height: 1.35; }
+.next {
+  margin: 0;
+  background: #f4f5e9;
+}
+.wallet .dose {
+  display: block;
+  border: 0;
+  border-top: 1px solid #dce5db;
+  border-radius: 0;
+  margin: 0;
+}
+.doseHead {
+  justify-content: space-between;
+}
+.status {
+  font-size: 1.75rem;
+  line-height: 1.35;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  color: #355d4c;
+}
+.direction {
+  margin: 12px 0;
+  color: #153b32;
+}
+.wallet button,
+.wallet select,
+.wallet summary,
+.completion label,
+.reminders label {
+  min-height: 48px;
+}
+.wallet summary,
+.wallet label {
+  cursor: pointer;
+}
+.completion label,
+.reminders label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.wallet input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  accent-color: #00695c;
+  flex-shrink: 0;
+}
+.completion {
+  margin-top: 12px;
+}
+.receipt,
+.alert {
+  padding: 12px 16px;
+  border-left: 4px solid #147459;
+  background: #eaf6e9;
+}
+.details summary,
+.reminders summary {
+  color: #255c4d;
+  font-weight: 650;
+}
+.details {
+  border-top: 1px solid #dce5db;
+}
+.reminders {
+  background: #f2f5eb;
+  border-radius: 16px;
+  display: grid;
+  gap: 12px;
+}
+.reminders h3 {
+  font-size: 24px;
+  margin: 0;
+}
+.reminders select {
+  max-width: 100%;
+  white-space: normal;
+}
+.reminders button {
+  justify-self: start;
+}
+.wallet svg {
+  flex-shrink: 0;
+}
+@media (max-width: 500px) {
+  .wallet {
+    padding: 12px;
+  }
+  .identity {
+    padding: 16px;
+  }
+  .status {
+    width: 100%;
+  }
+}
+@media print {
+  .completion,
+  .reminders,
+  .alert,
+  .wallet button {
+    display: none;
+  }
+}

@@ -12,10 +12,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#134b43" };
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-IN">
+    <html lang="hi">
       <body>
         <a className="skip" href="#main">
-          Skip to content
+          मुख्य सामग्री पर जाएँ
         </a>
         <ContactProvider>{children}</ContactProvider>
       </body>

@@ -269,12 +269,3 @@ export function spokenLine(m: PatientMedicine, d: PatientItem, language: Languag
     .filter(Boolean)
     .join(language === "hi" ? "। " : ". ");
 }
-export function shareUrl(cardUrl: string, phone = "") {
-  if (phone && !phonePattern.test(phone)) return "";
-  return (
-    "https://wa.me/" +
-    phone.replace("+", "") +
-    "?text=" +
-    encodeURIComponent("आपका ख़ुराक डेमो कार्ड\n" + cardUrl)
-  );
-}

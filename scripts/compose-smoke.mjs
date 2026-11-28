@@ -16,7 +16,7 @@ async function write(path, body, method = "POST") {
   return response.json();
 }
 const home=await fetch(origin);
-assert.match(await home.text(),/Create a medicine card/);
+assert.match(await home.text(),/दवा का कार्ड बनाएँ/);
 const draft=await write("/api/drafts",{transcript});
 const path="/api/drafts/"+draft.id;
 let result=await write(path+"/extract",{revision:draft.revision,mode:"demo"});

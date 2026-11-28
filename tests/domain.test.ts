@@ -7,7 +7,7 @@ import {
   issuesFor,
   makeCard,
   reviewSchema,
-  shareUrl,
+
   spokenLine,
   validAmount,
   type Extraction,
@@ -119,14 +119,7 @@ test("as-needed condition and limit are required and stay out of daily sections"
     issuesFor(e, r).some((i) => i.message.includes("condition and limit")),
   );
 });
-test("WhatsApp URL encodes the public link once and supports a blank recipient", () => {
-  const link = "https://khurak.example/c/ABC_123";
-  const output = new URL(shareUrl(link, "+919999999999"));
-  assert.equal(output.pathname, "/919999999999");
-  assert.ok(output.searchParams.get("text")?.endsWith(link));
-  assert.equal(new URL(shareUrl(link)).pathname, "/");
-  assert.equal(shareUrl(link, "abc"), "");
-});
+
 test("Gemini key, refusal, invalid schema, ungrounded source, rate limit and timeout", async (t) => {
   const old = {
     key: process.env.GEMINI_API_KEY,

@@ -1,0 +1,51 @@
+.editor {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.compact {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.heading,
+.heading h2,
+.chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.heading {
+  justify-content: space-between;
+}
+.compact blockquote {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid #8ab2a4;
+  background: #f5f7ef;
+  overflow-wrap: anywhere;
+}
+.compact button {
+  justify-self: start;
+}
+.chips span {
+  padding: 5px 10px;
+  background: #edf4ed;
+  border-radius: 9px;
+  color: #294f43;
+}
+.fields,
+.more[open] {
+  display: grid;
+  gap: 14px;
+}
+.compact summary,
+.issues summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.compact details summary {
+  padding: 10px 0;
+}

@@ -1,80 +1,83 @@
 # Khurak
 
-**Product revision in progress.** The API supports exact fixtures (`demo`), keyless custom extraction (`local`) and optional Gemini (`gemini`). Local rules accept English, Hindi and common Hinglish package instructions. For example, `Zedara one tablet at night for five days` creates a candidate for review. Ambiguous timings stay blank and unsupported clauses require clarification. The next milestone connects the three-language workspace to these contracts.
+**Har Dawai Ki Pehchaan, Har Khurak Ki Samajh.** Khurak pairs a printed number and shape on each fictional medicine package with the same identifier on a readable, spoken patient card. A pharmacist dictates the instructions, checks the actual words and packages, and creates a seven-day link. The patient can identify a packet even when several packages look alike.
 
-**Har Dawai Ki Pehchaan, Har Khurak Ki Samajh.** Khurak helps someone match a numbered physical medicine package to a readable, spoken Hindi card. The pharmacist dictates a fictional prescription, checks the extracted details and prints the same number and shape that the patient sees on their phone.
+## Start with Docker
 
-## Run from a fresh clone
-
-Start Docker Desktop in Linux-container mode. From the repository root, run:
+Install Docker Desktop with Linux containers, or Docker Engine with Compose. From the repository root run either command. The first build downloads the base image and npm dependencies.
 
 ```sh
 docker compose up
 ```
 
-Open **[the pharmacist workspace](http://localhost:3000)**. The first build needs internet access to download the base image and npm packages. Demo Mode starts without an environment file, an account or provider keys. To rebuild explicitly:
-
 ```sh
 docker compose up --build
 ```
 
-The web process binds to port 3000. A named volume, `khurak_data`, holds the SQLite database. Stop with `docker compose down`. Starting the same Compose project again reuses the volume. Check readiness at [the health endpoint](http://localhost:3000/api/health).
+Open [Khurak on localhost](http://localhost:3000). Both commands work without a .env file, account or API key. The named volume `khurak_data` preserves published cards across container recreation. Use `docker compose down` to stop the stack and retain the volume.
 
-## Try a complete handoff
+## Try a handoff
 
-1. On **Bolo**, choose **Use a sample → Exact times & different doses**. That example uses a fictional package named Demo A. The transcript is editable. Click **Banao · Build card**.
-2. On **Check**, compare both amounts and both times with the fictional source. The example has one tablet at 08:30 and half a tablet at 20:15. Each occurrence has its own timing, amount and unit. You can use morning, afternoon or night instead of an exact local clock time. An as-needed schedule has its own condition and limit.
-3. If you change an instruction, record what you checked. Confirm the package match, inspect the Hindi preview, tick the simulated review assertion and select **Verify review**. Select **Publish card** after verification.
-4. On **Bhejo**, print the single matching label for Demo A. Apply it to a dummy outer package with the original markings visible. Open the patient card in a separate browser session. Both dose entries keep the same number and shape. Tap **सुनिए** for Hindi audio on a supported device.
-5. For a demonstration of ambiguity, try **Three medicines**, **Food correction**, **Package mismatch** or **Unclear medicine**. These examples intentionally need reconciliation. Khurak keeps the submitted transcript and blocks incomplete publication.
+1. **BOLO.** Select Hindi, English or Hinglish. For a repeatable example, choose **Use a sample → Exact times & different doses** in English. For a custom fictional example try `Zedara one tablet at 08:30 and half a tablet at 20:15 after food for five days`. Optional contacts identify the recipient and callback.
+2. **CHECK.** Compare each numbered row with the fictional prescription and package. Expand a row to edit an occurrence, inspect the quoted source or record a correction reason. Open the patient preview to read or listen. Once the required fields are complete, affirm the batch and select **Verify and publish**.
+3. **BHEJO.** Print one matching label per package. Use **Open card** or **Copy link** locally. On a public HTTPS deployment, **Send on WhatsApp** opens a prepared message to the selected recipient. The signed-in WhatsApp user presses Send. Entering a callback number does not change the sender.
+4. **DAWAI CARD.** Each medicine has one wallet card showing its number, shape, verified name and each reviewed dose. Tick a particular occurrence to record it for today. The card shows the self-reported time and appreciation. Untick it to correct the entry.
 
-**Sharing.** The card opens without a login. A public HTTPS deployment enables WhatsApp click-to-chat. The pharmacist chooses whether to send the prepared message. A localhost link is usable on the same computer. The patient WhatsApp number stays in browser memory. The pharmacist callback number is public only with explicit consent.
+## Why voice-first?
 
-## Voice and audio
+Windows Wispr Flow inserts dictated text into the focused instructions field through its configured shortcut. The transcript stays visible and editable, including any correction Flow preserves. The optional browser mic is separately feature-detected on localhost or HTTPS. The project receives text and requires no private Flow API. The team confirmed that real dictation preserved both “teen” and “paanch” in the fictional duration correction.
 
-- **Windows Wispr Flow.** Set up Flow separately, select Hinglish, focus Medicine instructions and use the configured dictation shortcut. Default Windows push-to-talk is Ctrl + Win. Read what Flow actually inserted. If its cleanup removes a correction, use a raw setting or dictate the correction as a second insertion.
-- **Browser mic.** On localhost or HTTPS, Khurak detects browser recognition when available. Denied permission, unsupported recognition and network failure leave the field editable. The browser or Flow may use its provider's speech service. Khurak receives text.
-- **Patient audio.** The card selects a Hindi voice exposed by the device. It also works as readable HTML with JavaScript off. If local synthesis fails and server-side Sarvam is enabled, individual dose buttons offer the optional provider. Hindi is the release language. Marathi, Tamil and Bengali await fluent review and device checks.
-- **Android installation.** Open the HTTPS site in Chrome and use its install menu where supported. A web manifest and 192px, 512px and maskable icons are included. The patient link works in a normal browser. Cards are online-only.
+| Extraction choice | Behavior |
+|---|---|
+| Sample demo | Matches whole supported fictional fixtures and their documented variants. Useful for demonstrating missing amounts, brand conflicts and corrections. |
+| Local rules | Processes supported English, Roman Hindi and Devanagari clauses with no key. Keeps source spelling, distinguishes explicit clocks from periods, and requires clarification for unsupported wording. “Twice daily” supplies a count and leaves the clock open. |
+| Live Gemini | Optional server-only structured extraction with schema and source checks. Requires a configured model and credentials. All three modes require the same current-revision review before publication. |
 
-## Extraction, review and seven-day limits
+## Languages, audio and reminders
 
-Demo Mode recognizes the complete listed samples and selected equivalent transcriptions. Extra medicine names, changed numbers and unsupported text need live extraction or a supported sample. For **Live Gemini**, set `ENABLE_LIVE=true`, a private `GEMINI_API_KEY` and an eligible `GEMINI_MODEL` that accepts structured outputs. For optional speech, set `ENABLE_SARVAM=true` and `SARVAM_API_KEY`. Use fictional inputs and confirm your own free allowances before enabling either. Restart after changing environment variables. The example file lists the settings. [Gemini structured output](https://ai.google.dev/gemini-api/docs/structured-output) · [Sarvam speech synthesis](https://docs.sarvam.ai/api-reference/text-to-speech/convert)
+Hindi is the default. English and Roman-script Hinglish are available across the workflow. Medicine names, strengths and amounts stay as reviewed. Confirm free-text directions in the patient’s language during CHECK. Narration selects an installed English voice for English and a Hindi voice for Hindi or Hinglish. Speech availability and pronunciation depend on the device. Instructions remain readable without audio or JavaScript.
 
-Both extraction modes require review. The server checks medicine identities, dose quantities and units, distinct timings, PRN constraints and the current revision. Changing a verified draft invalidates the prior sign-off. Publication writes one immutable card in a database transaction. Repeating the same authorized request returns the same link.
+Exact-clock doses support opt-in reminders at the dose time or at selected intervals beforehand. Keep the patient page open. Device notifications need separate permission and browser support. A fast demonstration uses an independent fictional timeline. General periods and PRN instructions never acquire invented clock times. Completion and preferences stay in the current browser. The pharmacist and other devices cannot see them. Mobile suspension can prevent an alert.
 
-- A private draft and review expire **seven days after draft creation**.
-- A published card expires **seven days after publication**, even if its draft expires first.
-- Reading, editing and printing do not extend either lifetime. Expired records are inaccessible immediately. Database traffic, including health checks, triggers indexed cleanup at most once per minute. A sleeping host resumes cleanup when it wakes.
-- Patients receive the approved public wording. Raw transcripts, private review reasons and editor credentials stay private. Anyone with the card link can read it until expiry. Treat database files as sensitive.
+## Technology and architecture
 
-## Development and testing
+Next.js App Router, React, strict TypeScript, Tailwind/CSS Modules, Zod, Node 24 and libSQL. The local database is SQLite. Optional hosting uses the same Docker image and remote Turso storage. The server saves private evidence and checks revisions before publishing an immutable patient snapshot. A draft lasts seven days from creation. A card lasts seven days from publication. [Architecture diagram](docs/ARCHITECTURE.md) · [API contracts](docs/DATA_AND_API_CONTRACTS.md) · [Verification rules](docs/SAFETY_AND_VERIFICATION.md)
 
-Use Node 24 and npm. The project includes an npm lockfile.
+## Development and configuration
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Local SQLite files are created in the ignored `.data/` folder. For a custom port, set `APP_ORIGIN` to the exact browser origin, including scheme and port. Set `KHURAK_DATA_DIR` to use another local data directory.
+Use [localhost:3000](http://localhost:3000) for development. The local database defaults to `.data`. Store optional provider credentials only in server configuration. [Example values](.env.example) · [Deployment runbook](docs/DOCKER_AND_DEPLOYMENT.md)
+
+| Setting | Purpose |
+|---|---|
+| `APP_ORIGIN` | Canonical public HTTPS origin, or the local default. Used for links and same-origin mutation checks. Render can supply `RENDER_EXTERNAL_URL`. |
+| `STORAGE_MODE`, `KHURAK_DATA_DIR` | Local SQLite by default. The Compose volume maps to /data. |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | Required in hosted `turso` mode. |
+| `ENABLE_LIVE`, `GEMINI_API_KEY`, `GEMINI_MODEL` | Enable and configure optional Gemini extraction. |
+| `ENABLE_SARVAM`, `SARVAM_API_KEY` | Enable optional per-dose Sarvam speech when browser synthesis fails. |
+
+## Web and Android
+
+Use a normal browser or its install menu when available. Khurak supplies a standalone manifest and app icons. Patient instructions are online-only. Android installation and audible Hindi narration on the recording handset still require a physical-device rehearsal.
+
+## Testing
 
 ```sh
 npm test
 npm run build
+npm run typecheck
+npx playwright install chromium
 npm run test:e2e
 ```
 
-The unit and storage tests cover the supplied examples, unsupported input, missing credentials and provider failures, PRN, exact times, different doses, concurrent publish/replay, private ownership and expiry boundaries. The Playwright suite starts its own production server and isolated database. On Windows it uses installed Google Chrome. On Linux install Playwright Chromium with `npx playwright install chromium`. Use `KHURAK_E2E_PORT` if port 3187 is occupied.
+Windows browser tests use installed Chrome. CI runs Chromium and tests both keyless Compose starts from fresh checkouts. It publishes a fictional card, recreates the container and verifies the same link. Browser tests also cover compact review, anonymous access, empty voice lists, mobile layout, completion, correction and reminder consent. [GitHub Actions](https://github.com/dbansal0607/khurak/actions)
 
-## Render and Turso
+## Submission and scope
 
-Use the repository Dockerfile on Render with a free web service and the included blueprint, subject to your account's current limits. Provision a Turso **libSQL-engine** database, supply `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` on Render, and set `STORAGE_MODE=turso`. Khurak uses Render's public origin automatically unless you specify `APP_ORIGIN` for a custom HTTPS domain. The server honors Render's port. Keep provider keys server-side and paid overages disabled. The hosted build refuses local ephemeral storage.
+[Public source](https://github.com/dbansal0607/khurak) · [Nine-page pitch deck](submission/Khurak-pitch.pdf) · [Recording and submission checklist](docs/SUBMISSION_CHECKLIST.md). The current delivery is local Docker and GitHub. The public app URL and three-minute video are pending.
 
-Test a real card from a second phone on cellular data and reopen it after redeploy before submitting a public URL. Check the actual account allowances, cold-start experience, and Hindi pronunciation on the recording device. [Deployment plan](docs/DOCKER_AND_DEPLOYMENT.md) · [Render free service limits](https://render.com/docs/free) · [Turso plans](https://turso.tech/pricing)
-
-## Submission materials
-
-[Pitch deck (PDF)](submission/Khurak-pitch.pdf) · [170-second video storyboard and submission checklist](docs/SUBMISSION_CHECKLIST.md) · [Architecture and diagrams](docs/ARCHITECTURE.md)
-
-This hackathon prototype uses fictional prescriptions and dummy packages. Review is a user assertion. Khurak does not verify professional credentials or provide medical advice.
+Use fictional instructions and dummy packages. The workflow records a simulated reviewer assertion. It cannot establish professional qualifications, clinical accuracy or ingestion. Round 3 candidates include independently approved WhatsApp Business integration, background delivery, further language packs and a native Android application.

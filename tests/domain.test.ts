@@ -6,6 +6,7 @@ import {
   entriesFor,
   issuesFor,
   makeCard,
+  reviewSchema,
   shareUrl,
   spokenLine,
   validAmount,
@@ -20,6 +21,12 @@ function review(result: Extraction): Review {
     pharmacistPhone: "",
   };
 }
+test("a matched, unchanged fixture passes after HTTP schema parsing reorders JSON keys", () => {
+  const extraction=extractDemo(samples[4].text);
+  const checked=review(extraction);
+  checked.rows[0].matched=true;
+  assert.deepEqual(issuesFor(extraction,reviewSchema.parse(checked)),[]);
+});
 test("A preserves the correction, missing timing and all three missing quantities", () => {
   const e = extractDemo(samples[0].text);
   assert.equal(e.rows[0].food, "empty_stomach");

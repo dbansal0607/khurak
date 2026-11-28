@@ -113,7 +113,8 @@ export function validAmount(value: string) {
   return Number(value.split("/")[0]) > 0;
 }
 function clinicalFields(row: Medicine) {
-  const { matched, reason, confirmedName, ...fields } = row;
+  // The schema orders both the extracted object and the review received over HTTP.
+  const { matched, reason, confirmedName, ...fields } = medicineSchema.parse(row);
   return JSON.stringify(fields);
 }
 export function issuesFor(extracted: Extraction, review: Review): Issue[] {

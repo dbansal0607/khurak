@@ -392,6 +392,11 @@ function readEvents(
             (slot === "afternoon" && period === "am"))
         )
           fail();
+        if (period) {
+          const hour24 = h % 12 + (period === "pm" ? 12 : 0);
+          if ((slot === "night" && hour24 >= 6 && hour24 < 18) ||
+              (slot === "afternoon" && (hour24 < 12 || hour24 >= 18))) fail();
+        }
         e.times.pop();
         if (
           !period &&
@@ -481,21 +486,14 @@ function buildMedicine(
   for (const part of g.parts) {
     if (part.some((t) => t.kind === "conflict")) {
       identityConflict = true;
-      if (
-        part.some((t) =>
-          [
-            "unit",
-            "strength",
-            "slot",
-            "clock",
-            "frequency",
-            "days",
-            "food",
-            "prn",
-          ].includes(t.kind),
-        )
-      )
-        fail();
+      const alternative = part.slice(1);
+      // Accept only a literal second package name, optionally followed by “likha hai”.
+      const suffix = alternative.findIndex((t) => /^(likha|likhi|लिखा|लिखी)$/u.test(t.value));
+      const name = suffix < 0 ? alternative : alternative.slice(0, suffix);
+      const trailing = suffix < 0 ? [] : alternative.slice(suffix + 1);
+      if (!name.length || name.length > 3 || trailing.some(t => !/^(hai|है)$/u.test(source.slice(t.start, t.end))) ||
+          !name.every(t => isNameWord(t)) ||
+          name.some(t => /^(stop|skip|unless|if|avoid|not|discontinue|बंद|मत)$/iu.test(t.value))) fail();
       warnings.push(
         {
           en: "Medicine identity conflict. Check the dispensed package and original prescription.",

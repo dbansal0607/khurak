@@ -10,6 +10,8 @@ test("three languages, optional provider and editable custom transcript with blo
   page,
 }, info) => {
   await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("a.skip")).toBeFocused();
   await expect(page.locator("#locale")).toHaveValue("hi");
   await expect(page.locator("#locale option")).toHaveCount(3);
   await page.locator("#locale").selectOption("en");
@@ -83,6 +85,7 @@ test("published Hindi wallet matches its label, supports completion, opt-in remi
     page.getByText("लिंक चुन लिया है। डिवाइस पर कॉपी करें।"),
   ).toBeVisible();
   const url = await page.locator("input[readonly]").inputValue();
+  const printedIdentifier = await page.locator(".print-label .marker").getAttribute("aria-label");
   const anonymous = await browser.newContext({
     viewport: { width: 360, height: 800 },
   });
@@ -100,13 +103,18 @@ test("published Hindi wallet matches its label, supports completion, opt-in remi
   await phone.goto(url);
   const wallet = phone.getByRole("region", { name: "Demo A", exact: true });
   await expect(wallet).toHaveCount(1);
+  await expect(wallet.locator("header .marker")).toHaveAttribute("aria-label", printedIdentifier!);
+  expect(await wallet.locator(".dose-card p").first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(28);
+  expect((await wallet.locator(".dose-card .listen").first().boundingBox())!.height).toBeGreaterThanOrEqual(48);
   await expect(wallet.locator(".dose-card")).toHaveCount(2);
   await expect(wallet.locator(".dose-card").last()).toContainText("21:45 बजे");
   await expect(wallet.locator(".dose-card").last()).toContainText("1/2 गोली");
   await phone.getByRole("button", { name: "सभी निर्देश सुनिए" }).click();
   await expect(phone.getByText(/हिंदी आवाज़ उपलब्ध नहीं है/)).toBeVisible();
   const checks = wallet.getByRole("checkbox");
-  await checks.first().check();
+  await checks.first().focus();
+  await phone.keyboard.press("Space");
+  await expect(checks.first()).toBeChecked();
   await expect(wallet.getByText(/शाबाश!/)).toBeVisible();
   await phone.reload();
   await expect(checks.first()).toBeChecked();
@@ -149,6 +157,15 @@ test("Hinglish free-form handoff and mobile microphone fallback", async ({
 }, info) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.addInitScript(() => {
+    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class {constructor(public text:string) {}} });
+    Object.defineProperty(window, "speechSynthesis", {value:{
+      getVoices:()=>[{lang:"hi-IN",localService:true}], cancel(){},
+      speak(u:SpeechSynthesisUtterance) {
+        document.body.dataset.spoken = u.text;
+        u.onstart?.call(u, {} as SpeechSynthesisEvent);
+        u.onend?.call(u, {} as SpeechSynthesisEvent);
+      }
+    }});
     Object.defineProperty(window, "SpeechRecognition", { value: undefined });
     Object.defineProperty(window, "webkitSpeechRecognition", {
       value: undefined,
@@ -177,6 +194,8 @@ test("Hinglish free-form handoff and mobile microphone fallback", async ({
   await page.getByRole("button", { name: "Jaanchkar publish karein" }).click();
   const url = await page.locator("input[readonly]").inputValue();
   await page.goto(url);
+  await page.getByRole("button",{name:"Saare nirdesh suniye"}).click();
+  await expect(page.locator("body")).toHaveAttribute("data-spoken", /Gola.*Zedara.*1 goli.*Khaali pet/);
   await expect(page.locator(".dose-card")).toContainText("Khaali pet");
   await expect(page.getByLabel("Maine dawai le li")).toBeVisible();
   await expect(

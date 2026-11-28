@@ -64,6 +64,14 @@ Use [localhost:3000](http://localhost:3000) for development. The local database 
 
 Use a normal browser or its install menu when available. Khurak supplies a standalone manifest and app icons. Patient instructions are online-only. Android installation and audible Hindi narration on the recording handset still require a physical-device rehearsal.
 
+## Screenshots
+
+Captured from the running application with fictional instructions. The phone view uses a 360px Chrome viewport.
+
+![English pharmacist workspace with the fictional sample in the editable field](docs/assets/bolo-desktop.png)
+
+[Compact CHECK with unresolved directions](docs/assets/check-desktop.png) · [Hindi patient wallet on a mobile viewport](docs/assets/wallet-mobile.png)
+
 ## Testing
 
 ```sh
@@ -74,10 +82,10 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Windows browser tests use installed Chrome. CI runs Chromium and tests both keyless Compose starts from fresh checkouts. It publishes a fictional card, recreates the container and verifies the same link. Browser tests also cover compact review, anonymous access, empty voice lists, mobile layout, completion, correction and reminder consent. [GitHub Actions](https://github.com/dbansal0607/khurak/actions)
+Release checks on November 28, 2026 passed 25 unit/integration tests, four browser journeys, strict TypeScript and the production build. Both local Compose startup forms reported healthy with no .env file. Windows browser tests use installed Chrome. CI runs Chromium and tests both keyless Compose starts from fresh checkouts. It publishes a fictional card, recreates the container and verifies the same link. Browser tests also cover compact review, anonymous access, empty voice lists, mobile layout, completion, correction and reminder consent. [GitHub Actions](https://github.com/dbansal0607/khurak/actions)
 
 ## Submission and scope
 
 [Public source](https://github.com/dbansal0607/khurak) · [Nine-page pitch deck](submission/Khurak-pitch.pdf) · [Recording and submission checklist](docs/SUBMISSION_CHECKLIST.md). The current delivery is local Docker and GitHub. The public app URL and three-minute video are pending.
 
-Use fictional instructions and dummy packages. The workflow records a simulated reviewer assertion. It cannot establish professional qualifications, clinical accuracy or ingestion. Round 3 candidates include independently approved WhatsApp Business integration, background delivery, further language packs and a native Android application.
+Use fictional instructions and dummy packages. The workflow records a simulated reviewer assertion. It cannot establish professional qualifications, clinical accuracy or ingestion. See the [official WhatsApp automation assessment](docs/PRODUCT_FLOW.md#whatsapp-integration-decision) for templates, consent, infrastructure and costs. Round 3 candidates include independently approved WhatsApp Business integration, background delivery, further language packs and a native Android application.

@@ -13,6 +13,7 @@ import {
 } from "./domain";
 import { AppError } from "./errors";
 import { languageOf, type Language } from "./language";
+import { normalizePhone } from "./sharing";
 
 const globalDB = globalThis as typeof globalThis & {
   khurakDb?: Promise<Client>;
@@ -223,7 +224,7 @@ export function saveReview(d: Draft, owner: string, review: Review) {
       "Medicine identifiers must match the extracted packages.",
     );
   }
-  if (!review.sharePhone) review = { ...review, pharmacistPhone: "" };
+  review = { ...review, pharmacistPhone: review.sharePhone ? normalizePhone(review.pharmacistPhone) ?? review.pharmacistPhone : "" };
   return update(d, owner, { review, verified: null, state: "NEEDS_REVIEW" });
 }
 function requireComplete(d: Draft) {

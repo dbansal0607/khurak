@@ -72,3 +72,10 @@ test("negation, conflicting doses, unsupported clauses and overflow cannot silen
     Array.from({length:7},(_,n)=>"Medicine Demo "+(n+1)+" one tablet in the morning").join("; "),
   ]) assert.throws(()=>extractLocal(text),/clarif/i,text);
 });
+test("contradictory clock qualifiers and additional instructions in an identity conflict require clarification",()=>{
+  for (const input of ["Zedara night at 8 am one tablet", "Zedara one tablet nightly, prescription says stop if dizzy"])
+    assert.throws(()=>extractLocal(input),/clarification/);
+  const extraction=extractLocal("Moxy kind CV, doctor ne Augmentin likha hai.","hinglish");
+  assert.equal(extraction.evidence[0].identityConflict,true);
+  assert.ok(issuesFor(extraction,{rows:extraction.rows,pharmacistPhone:"",sharePhone:false}).some(i=>i.message.includes("identity conflict")));
+});

@@ -11,7 +11,7 @@ import {
   Sun,
   Sunrise,
 } from "lucide-react";
-import { markers, spokenLine, type Card, type Section } from "@/lib/domain";
+import { markers, shapeLabel, spokenLine, timingLabel, type Card } from "@/lib/domain";
 import { languageOf, pick, type Language } from "@/lib/language";
 import {
   futureClocks,
@@ -30,14 +30,6 @@ const icons = {
   clock: Clock3,
   prn: HandHeart,
 };
-const timing: Record<Section, [string, string, string]> = {
-  morning: ["Morning", "सुबह", "Subah"],
-  afternoon: ["Afternoon", "दोपहर", "Dopahar"],
-  night: ["Night", "रात", "Raat"],
-  clock: ["At the reviewed time", "तय समय पर", "Tay samay par"],
-  prn: ["As needed", "ज़रूरत पड़ने पर", "Zaroorat padne par"],
-};
-const romanShapes = ["Gola", "Trikon", "Varg", "Heera", "Taara", "Shatkon"];
 
 export function Marker({
   number,
@@ -48,8 +40,8 @@ export function Marker({
   hindi?: boolean;
   language?: Language;
 }) {
-  const [en, hi, glyph, color] = markers[number - 1];
-  const shape = pick(language, en, hi, romanShapes[number - 1]);
+  const [, , glyph, color] = markers[number - 1];
+  const shape = shapeLabel(number, language);
   return (
     <span
       className="marker"
@@ -236,7 +228,7 @@ export function PatientCard({
               const Icon = icons[d.section];
               const title = d.time
                 ? d.time + t("", " बजे", " baje")
-                : t(...timing[d.section]);
+                : timingLabel(d.section, language);
               const taken = date
                 ? journal?.taken(occurrenceId(date, m.number, i))
                 : null;

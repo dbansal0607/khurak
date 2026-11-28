@@ -17,6 +17,7 @@ test("published wording preserves reviewed identifiers and literal free text in 
     const line = spokenLine(m, m.instructions[1], language);
     for (const literal of ["Fictional A", "12 mg", "20:15", "1/2", "Reviewed literal"])
       assert.ok(line.includes(literal));
+    assert.ok(line.includes({en: "Circle", hi: "गोला", hinglish: "Gola"}[language]));
     assert.ok(line.includes({en: "After food", hi: "खाने के बाद", hinglish: "Khaane ke baad"}[language]));
     assert.equal(extractDemo(samples[5].text, language).rows[0].limit,
       { en: "At most once a day", hi: "दिन में अधिकतम एक बार", hinglish: "Din mein adhiktam ek baar" }[language]);

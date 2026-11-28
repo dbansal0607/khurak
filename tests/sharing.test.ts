@@ -1,7 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { issuesFor, makeCard } from "../lib/domain";
+import { extractDemo } from "../lib/extraction";
+import { samples } from "../lib/samples";
 import { normalizePhone, publicCardUrl, whatsappUrl } from "../lib/sharing";
 
+test("callback uses the reviewed valid number only with consent", () => {
+  const e = extractDemo(samples[4].text);
+  const review = {rows:e.rows, pharmacistPhone:"98765 43210", sharePhone:false};
+  assert.equal(makeCard(review,"demo",0).pharmacistPhone,"");
+  review.sharePhone = true;
+  assert.equal(makeCard(review,"demo",0).pharmacistPhone,"+919876543210");
+  review.pharmacistPhone = "+91 0123456789";
+  assert.ok(issuesFor(e,review).some(issue => issue.id === "phone"));
+});
 test("Indian national, country-code and explicit international phone formats", () => {
   for (const number of [
     "98765 43210",

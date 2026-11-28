@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { pick, type Language } from "./language";
+import { normalizePhone } from "./sharing";
 
 export const WEEK = 7 * 24 * 60 * 60 * 1000;
 export const slots = ["morning", "afternoon", "night"] as const;
@@ -12,7 +13,7 @@ export const foods = [
   "after_food",
 ] as const;
 export const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/;
-export const phonePattern = /^\+[1-9]\d{7,14}$/;
+
 export const markers = [
   ["Circle", "गोला", "●", "#00786d"],
   ["Triangle", "त्रिकोण", "▲", "#a8492d"],
@@ -21,6 +22,11 @@ export const markers = [
   ["Star", "तारा", "★", "#866013"],
   ["Hexagon", "षट्कोण", "⬢", "#27648a"],
 ] as const;
+const romanShapes = ["Gola", "Trikon", "Varg", "Heera", "Taara", "Shatkon"];
+export function shapeLabel(number: number, language: Language) {
+  const [english, hindi] = markers[number - 1];
+  return pick(language, english, hindi, romanShapes[number - 1]);
+}
 export const sectionTitles = {
   morning: "सुबह",
   afternoon: "दोपहर",
@@ -64,7 +70,7 @@ export const medicineSchema = z.strictObject({
 });
 export const reviewSchema = z.strictObject({
   rows: z.array(medicineSchema).max(6),
-  pharmacistPhone: z.string().max(16),
+  pharmacistPhone: z.string().max(32),
   sharePhone: z.boolean(),
 });
 export type Occurrence = z.infer<typeof occurrenceSchema>;
@@ -193,7 +199,7 @@ export function issuesFor(extracted: Extraction, review: Review): Issue[] {
       flag("Record what you confirmed or corrected against the source.");
     }
   }
-  if (review.sharePhone && !phonePattern.test(review.pharmacistPhone))
+  if (review.sharePhone && !normalizePhone(review.pharmacistPhone))
     add("phone", "Enter a valid international pharmacist phone number.");
   return issues;
 }
@@ -217,7 +223,7 @@ export function makeCard(review: Review, mode: Mode, expiresAt: number, language
     locale: language,
     mode,
     expiresAt,
-    pharmacistPhone: review.sharePhone ? review.pharmacistPhone : "",
+    pharmacistPhone: review.sharePhone ? normalizePhone(review.pharmacistPhone) || "" : "",
     medicines: review.rows.map((r, i) => ({
       number: i + 1,
       name: r.name,
@@ -261,7 +267,7 @@ export function spokenLine(m: PatientMedicine, d: PatientItem, language: Languag
     timingLabel(d.section, language),
     d.time ? d.time + pick(language, "", " बजे", " baje") : "",
     pick(language, "Medicine number ", "दवा नंबर ", "Dawai number ") + m.number,
-    markers[m.number - 1][language === "hi" ? 1 : 0],
+    shapeLabel(m.number, language),
     m.name,
     m.strength,
     d.text,

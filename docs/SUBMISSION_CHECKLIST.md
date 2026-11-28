@@ -1,6 +1,10 @@
 # Demonstration and submission
 
-Use one release commit, one set of dummy packages and one fictional prescription throughout. Keep any team test contact off-camera and out of the repository. Proposed recording path is **hosted Demo Mode with live Windows dictation**. This gives the phone a real HTTPS link while preserving repeatable extraction. Show the selected mode visibly. A Gemini segment requires a separately successful real request.
+Use one release commit, one set of dummy packages and one fictional prescription throughout. Keep any team test contact off-camera and out of the repository. The current delivery uses **local Docker and GitHub**. A later hosted rehearsal can use the exact demo with live Windows dictation to give the phone a real HTTPS link. Show the selected mode visibly. A Gemini segment requires a separately successful real request.
+
+## Revision evidence
+
+The November 28 release passed 25 unit/integration tests and four Chrome journeys, including label/card identifier equality and matching-language narration through a simulated browser voice. Both local Docker startup forms reported healthy. The existing nine-page deck is 330,040 bytes. The three-language workspace and wallet are implemented. Browser coverage includes batch sign-off, per-occurrence completion and undo, opt-in notifications with a simulated browser clock, an isolated reminder demo, local-only WhatsApp gating and the copy fallback. The official WhatsApp automation requirements are recorded in [Product flow](PRODUCT_FLOW.md). Actual device audio, installation, physical label fit, manual send and receipt, and video remain team checks.
 
 ## 170-second storyboard
 
@@ -10,10 +14,10 @@ Use one release commit, one set of dummy packages and one fictional prescription
 |---|---|
 | 0–15s | Show three similar dummy packages and a fictional prescription. “A reminder can tell you it is time. Which packet do you pick up?” Introduce the number-and-shape match. |
 | 15–45s | On Windows, show the focused BOLO field, Hindi selected and the Demo Mode label. The speaker dictates fixture A in Hinglish through Wispr Flow, including “teen din, nahi paanch din.” Hold on the actual inserted words and press Banao. |
-| 45–70s | CHECK shows the three records, the 3→5-day correction and Dolo's missing timing. Attempt sign-off and show the block. Point out that quantities are blank too. |
+| 45–70s | CHECK shows the three records, the 3→5-day correction and Dolo's missing timing. Show the disabled publish action and its specific blockers. Point out that quantities are blank too. |
 | 70–100s | Compare with the fictional prescription on camera. Fill the source-backed fields for all three packages, check each physical match, inspect the Hindi preview and assert simulated review. Publish. If the edit sequence is shortened, mark the time cut visibly. |
 | 100–120s | On BHEJO open the real label print view. Show a previously printed sheet of the same snapshot if printing takes time and label that fact. Attach or point to number + shape on the matching outer packages without covering original details. |
-| 120–140s | Open WhatsApp click-to-chat, show the prepared link, have the team member press Send, then open that actual card from the receiving Android phone. |
+| 120–140s | On a future public deployment, open WhatsApp click-to-chat, show the prepared link, have the team member press Send, then open that actual card from the receiving Android phone. |
 | 140–162s | Tap **सुनिए**. Let the actual Hindi audio be heard. The second person selects the matching dummy packet using the number and shape. Show the large direct-read instructions. |
 | 162–170s | Close on the paired card and package. Give the demo-data/medical-advice notice and the fresh-clone Docker command. |
 

@@ -1,0 +1,46 @@
+# Data and API contracts · implemented release
+
+The shared Zod schemas, TypeScript types and public-card projection live in [lib/domain.ts](../lib/domain.ts). All timestamps in this implementation are UTC Unix **milliseconds**. Revisions start at one and increase on persistent updates. Clinical data is fictional.
+
+## Four records with different readers
+
+| Record | Contents and visibility |
+|---|---|
+| Transcript | The exact BOLO field, up to 4,000 characters. Only the owning editor can read or edit it. |
+| Extracted draft | One to six candidate medicines, or zero for an unidentifiable example. Each candidate has a stable private ID, original source quote, corrections and review warnings. Extraction records its mode. The server checks Gemini's per-occurrence quotes. |
+| Reviewed instructions | The source records plus reviewed medicine fields, package matches, change reasons, optional consented pharmacist contact and exact Hindi preview. A verified revision freezes this preview privately. |
+| Published card | Version of the approved patient wording fixed at publication. Contains Hindi locale, extraction mode, package numbers, names, strengths, occurrence texts, optional callback and expiry. The public response omits transcript, evidence, review reasons and editor credentials. |
+
+A medicine keeps one numbered shape across every occurrence and has one printed label. Each occurrence has its own timing choice, local clock value when applicable, amount and unit. For example the fictional Demo A row contains one tablet at 08:30 and half a tablet at 20:15. Changing the second time or amount changes only that occurrence. Exact times use local 24-hour HH:mm and are displayed without timezone conversion. As-needed use has one occurrence plus checked patient-language condition and limit.
+
+Missing fields remain empty during review. Required values, supported units, distinct times, positive quantities and matched packages are checked again on the server at verification and publication. A supplied quote is evidence for comparison with the fictional prescription. Human review must resolve ambiguity. [Verification rules](SAFETY_AND_VERIFICATION.md)
+
+## Persistence and retention
+
+One libSQL repository serves the local SQLite file and remote Turso primary. Its idempotent v1 DDL is executed on first database access. The schema and guarded transactions are in [lib/store.ts](../lib/store.ts).
+
+| Table | Stored columns |
+|---|---|
+| `drafts` | `id` primary key, owner capability digest, revision, indexed expiry and private JSON including sign-off |
+| `cards` | 256-bit random base64url token as primary key, unique source draft ID, indexed expiry and immutable public JSON |
+| `buckets` | Windowed quota key, charged units, indexed expiry |
+
+Drafts expire seven days from creation. Cards expire seven days from publication independently of drafts. Opening, saving, verifying, printing and replaying do not extend either clock. The server filters by expiry at access time and periodically purges expired rows during database access. The card token is held in storage so a publisher can recover the same URL after a lost response. Database access grants access to those URLs.
+
+## HTTP routes
+
+Editor mutation requests use JSON from the configured app origin, with a 64 KiB limit. Private routes require a matching HTTP-only owner cookie. In this table, `d` stands for `/api/drafts/{id}`. Successful editor responses contain the current private draft, including revision and state.
+
+| Method and route | Request and behavior |
+|---|---|
+| POST /api/drafts | `{transcript:string}` → 201 DRAFT and owner cookie. |
+| GET d | Return the private, unexpired draft to its owner. |
+| PATCH d | Exactly `{revision, transcript}` or `{revision, review}`. Replacing the transcript discards extraction and sign-off. A saved review returns to NEEDS_REVIEW. Published drafts cannot be edited. |
+| POST d/extract | `{revision, mode:"demo" or "gemini"}`. DRAFT only. A validated result enters NEEDS_REVIEW. Unavailable providers and unknown fixtures preserve the original input. |
+| POST d/verify | `{revision, assertedDemoReview:true}`. Require the saved review to pass every current rule and persist the approved preview. |
+| POST d/publish | `{revision}`. Recheck the matching verified review and atomically write the card and updated draft using the same guarded revision. Exactly one token per source draft. Authorized retries recover that token. |
+| GET /c/{token} | Server-rendered public HTML for an unexpired card. Unknown and expired tokens produce the same unavailable page. |
+| POST /api/card-audio | Optional. `{token,number,occurrence}` selects a one-based package number and zero-based instruction index. Derive actual spoken text from the frozen card. Return no-store WAV audio. Enforce per-card and global character limits. |
+| GET /api/health | 200 with `ready:true` after a successful database check. Storage failure produces 503. |
+
+Editor errors use `{error:{code,message}}`. Return 400 for invalid JSON or shape, 403 for invalid request origin, 404 for unavailable or unauthorized records, 409 for a stale revision or invalid state, 413 for an oversized body, 422 for unresolved review or unsupported input, 429 for rate limits, 502 for invalid provider output, 503 for unavailable providers/storage and 504 for a Gemini deadline. The web UI retains the transcript after a failed extraction. [HTTP handlers](../app/api/drafts/[[...segments]]/route.ts)

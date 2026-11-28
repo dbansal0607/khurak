@@ -1,0 +1,260 @@
+import { z } from "zod";
+
+export const WEEK = 7 * 24 * 60 * 60 * 1000;
+export const slots = ["morning", "afternoon", "night"] as const;
+export const units = ["tablet", "capsule", "ml", "drop"] as const;
+export const foods = [
+  "",
+  "empty_stomach",
+  "before_food",
+  "with_food",
+  "after_food",
+] as const;
+export const clockPattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const phonePattern = /^\+[1-9]\d{7,14}$/;
+export const markers = [
+  ["Circle", "गोला", "●", "#00786d"],
+  ["Triangle", "त्रिकोण", "▲", "#a8492d"],
+  ["Square", "वर्ग", "■", "#525da3"],
+  ["Diamond", "हीरा", "◆", "#834573"],
+  ["Star", "तारा", "★", "#866013"],
+  ["Hexagon", "षट्कोण", "⬢", "#27648a"],
+] as const;
+export const sectionTitles = {
+  morning: "सुबह",
+  afternoon: "दोपहर",
+  night: "रात",
+  clock: "तय समय पर",
+  prn: "ज़रूरत पड़ने पर",
+};
+const hindiUnits = {
+  tablet: "गोली",
+  capsule: "कैप्सूल",
+  ml: "मिलीलीटर",
+  drop: "बूँद",
+};
+const hindiFoods = {
+  "": "",
+  empty_stomach: "खाली पेट",
+  before_food: "खाने से पहले",
+  with_food: "खाने के साथ",
+  after_food: "खाने के बाद",
+};
+const small = z.string().trim().max(160);
+export const occurrenceSchema = z.strictObject({
+  when: z.enum(["", ...slots, "clock", "prn"]),
+  time: z.string().max(5),
+  amount: z.string().trim().max(12),
+  unit: z.enum(["", ...units]),
+});
+export const medicineSchema = z.strictObject({
+  id: z.string().min(1).max(80),
+  name: small,
+  strength: small,
+  occurrences: z.array(occurrenceSchema).max(12),
+  food: z.enum(foods),
+  days: z.string().max(4),
+  condition: small,
+  limit: small,
+  notes: z.string().trim().max(240),
+  matched: z.boolean(),
+  reason: z.string().trim().max(240),
+  confirmedName: small.optional(),
+});
+export const reviewSchema = z.strictObject({
+  rows: z.array(medicineSchema).max(6),
+  pharmacistPhone: z.string().max(16),
+  sharePhone: z.boolean(),
+});
+export type Occurrence = z.infer<typeof occurrenceSchema>;
+export type Medicine = z.infer<typeof medicineSchema>;
+export type Review = z.infer<typeof reviewSchema>;
+export type Mode = "demo" | "gemini";
+export type Evidence = {
+  id: string;
+  quote: string;
+  warnings: string[];
+  corrections: string[];
+};
+export type Extraction = { rows: Medicine[]; evidence: Evidence[]; mode: Mode };
+export type Issue = { id: string; message: string };
+export type Section = keyof typeof sectionTitles;
+export type PatientItem = { section: Section; time: string; text: string };
+export type PatientMedicine = {
+  number: number;
+  name: string;
+  strength: string;
+  instructions: PatientItem[];
+};
+export type Card = {
+  medicines: PatientMedicine[];
+  mode: Mode;
+  pharmacistPhone: string;
+  locale: "hi-IN";
+  expiresAt: number;
+};
+export type Draft = {
+  id: string;
+  state: "DRAFT" | "NEEDS_REVIEW" | "VERIFIED" | "PUBLISHED";
+  revision: number;
+  transcript: string;
+  extraction: Extraction | null;
+  review: Review | null;
+  expiresAt: number;
+  verified: Card | null;
+  cardToken: string | null;
+};
+export function blankOccurrence(when: Occurrence["when"] = ""): Occurrence {
+  return { when, time: "", amount: "", unit: "" };
+}
+export function validAmount(value: string) {
+  if (!/^(?:\d{1,3}(?:\.\d{1,3})?|\d{1,2}\/[1-9]\d?)$/.test(value))
+    return false;
+  return Number(value.split("/")[0]) > 0;
+}
+function clinicalFields(row: Medicine) {
+  const { matched, reason, confirmedName, ...fields } = row;
+  return JSON.stringify(fields);
+}
+export function issuesFor(extracted: Extraction, review: Review): Issue[] {
+  const issues: Issue[] = [];
+  const add = (id: string, message: string) => issues.push({ id, message });
+  if (!extracted.rows.length)
+    add(
+      "source",
+      "No medicine identified. Return to BOLO and clarify the transcript.",
+    );
+  if (
+    review.rows.length !== extracted.rows.length ||
+    review.rows.some((r, i) => r.id !== extracted.rows[i]?.id)
+  ) {
+    add("source", "Medicine identities or order changed. Extract again.");
+    return issues;
+  }
+  for (const [i, row] of review.rows.entries()) {
+    const flag = (message: string) => add(row.id, message);
+    if (!row.name.trim()) flag("Confirm the medicine name on the package.");
+    if (!row.matched)
+      flag("Confirm the package, source directions and Hindi wording.");
+    if (!row.occurrences.length)
+      flag("Add a scheduled dose or an as-needed dose.");
+    if (row.days && !/^[1-9]\d{0,3}$/.test(row.days))
+      flag("Duration must be a positive whole number of days.");
+    const seen = new Set<string>();
+    for (const [index, dose] of row.occurrences.entries()) {
+      const prefix = "Dose " + (index + 1) + " · ";
+      if (!dose.when)
+        flag(prefix + "choose a time of day, exact time or as-needed.");
+      if (!validAmount(dose.amount) || !dose.unit)
+        flag(prefix + "enter the amount and unit from the prescription.");
+      if (dose.when === "clock" && !clockPattern.test(dose.time))
+        flag(prefix + "enter a valid 24-hour local time.");
+      if (dose.when !== "clock" && dose.time)
+        flag(prefix + "a clock value requires Exact time.");
+      const key = dose.when === "clock" ? dose.time : dose.when;
+      if (key && seen.has(key))
+        flag(
+          prefix +
+            "the same time appears twice. Reconcile it against the prescription.",
+        );
+      seen.add(key);
+    }
+    if (seen.has("prn")) {
+      if (row.occurrences.length !== 1 || !row.condition || !row.limit)
+        flag(
+          "As-needed use requires a separate schedule, condition and limit.",
+        );
+    } else if (row.condition || row.limit)
+      flag("Remove as-needed details or select an as-needed schedule.");
+    const evidence = extracted.evidence[i];
+    if (
+      hasIdentityConflict(evidence) &&
+      row.confirmedName?.trim() !== row.name.trim()
+    ) {
+      flag(
+        "Resolve the identity conflict by entering the package name checked against the prescription.",
+      );
+    }
+    if (
+      (clinicalFields(row) !== clinicalFields(extracted.rows[i]) ||
+        evidence.warnings.length ||
+        evidence.corrections.length) &&
+      !row.reason
+    ) {
+      flag("Record what you confirmed or corrected against the source.");
+    }
+  }
+  if (review.sharePhone && !phonePattern.test(review.pharmacistPhone))
+    add("phone", "Enter a valid international pharmacist phone number.");
+  return issues;
+}
+export function hasIdentityConflict(evidence: Evidence) {
+  return (
+    evidence.warnings.some((w) =>
+      /identity|substitut|brand conflict|mismatch/i.test(w),
+    ) || /doctor ne.+likha|डॉक्टर ने.+लिख/i.test(evidence.quote)
+  );
+}
+export function makeCard(review: Review, mode: Mode, expiresAt: number): Card {
+  return {
+    locale: "hi-IN",
+    mode,
+    expiresAt,
+    pharmacistPhone: review.sharePhone ? review.pharmacistPhone : "",
+    medicines: review.rows.map((r, i) => ({
+      number: i + 1,
+      name: r.name,
+      strength: r.strength,
+      instructions: r.occurrences
+        .filter((d) => d.when)
+        .map((d) => {
+          const section = d.when as Section;
+          const details = [
+            d.amount && d.unit ? d.amount + " " + hindiUnits[d.unit] : "",
+            hindiFoods[r.food],
+            r.days ? r.days + " दिन" : "",
+            section === "prn" ? r.condition : "",
+            section === "prn" ? r.limit : "",
+            r.notes,
+          ];
+          return {
+            section,
+            time: section === "clock" ? d.time : "",
+            text: details.filter(Boolean).join("। "),
+          };
+        }),
+    })),
+  };
+}
+export function entriesFor(card: Card, section: Section) {
+  const entries = card.medicines.flatMap((m) =>
+    m.instructions
+      .filter((d) => d.section === section)
+      .map((d) => ({ medicine: m, dose: d })),
+  );
+  if (section === "clock")
+    entries.sort((a, b) => a.dose.time.localeCompare(b.dose.time));
+  return entries;
+}
+export function spokenLine(m: PatientMedicine, d: PatientItem) {
+  return [
+    sectionTitles[d.section],
+    d.time ? d.time + " बजे" : "",
+    "दवा नंबर " + m.number,
+    markers[m.number - 1][1],
+    m.name,
+    m.strength,
+    d.text,
+  ]
+    .filter(Boolean)
+    .join("। ");
+}
+export function shareUrl(cardUrl: string, phone = "") {
+  if (phone && !phonePattern.test(phone)) return "";
+  return (
+    "https://wa.me/" +
+    phone.replace("+", "") +
+    "?text=" +
+    encodeURIComponent("आपका ख़ुराक डेमो कार्ड\n" + cardUrl)
+  );
+}

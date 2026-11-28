@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Khurak">
+  <rect width="64" height="64" rx="16" fill="#00594E"/>
+  <g fill="none" stroke-linecap="round" stroke-width="8">
+    <path d="M20 18v28" stroke="#FFF5DF"/>
+    <path d="m26 33 10-11" stroke="#FFF5DF"/>
+    <path d="m34 36 10 10" stroke="#B9DBC0"/>
+  </g>
+  <circle cx="42" cy="16" r="4" fill="#EE996D"/>
+</svg>

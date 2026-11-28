@@ -1,0 +1,50 @@
+name: Verify Khurak
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        startup: [default, rebuild]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Start from a fresh clone without credentials
+        shell: bash
+        env:
+          STARTUP: ${{ matrix.startup }}
+        run: |
+          test ! -f .env
+          if [[ "$STARTUP" == "rebuild" ]]; then
+            docker compose up --build -d --wait --wait-timeout 180
+          else
+            docker compose up -d --wait --wait-timeout 180
+          fi
+      - name: Publish, recreate container and read the same card
+        run: node scripts/compose-smoke.mjs
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --tail=80

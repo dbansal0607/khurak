@@ -1,0 +1,63 @@
+import { AppError } from "./errors";
+export const sarvamEnabled = () =>
+  Boolean(process.env.ENABLE_SARVAM === "true" && process.env.SARVAM_API_KEY);
+export async function synthesizeReviewedLine(text: string) {
+  if (!sarvamEnabled())
+    throw new AppError(
+      503,
+      "KEY_NOT_CONFIGURED",
+      "Sarvam audio is unavailable.",
+    );
+  if (!text || text.length > 2500)
+    throw new AppError(
+      422,
+      "AUDIO_LENGTH",
+      "Instruction exceeds the audio limit.",
+    );
+  let response: Response;
+  try {
+    response = await fetch("https://api.sarvam.ai/text-to-speech", {
+      method: "POST",
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000),
+      headers: {
+        "Content-Type": "application/json",
+        "api-subscription-key": process.env.SARVAM_API_KEY!,
+      },
+      body: JSON.stringify({
+        text,
+        target_language_code: "hi-IN",
+        model: "bulbul:v3",
+        speaker: "shubh",
+        output_audio_codec: "wav",
+      }),
+    });
+  } catch {
+    throw new AppError(
+      503,
+      "AUDIO_UNAVAILABLE",
+      "Audio service is unavailable.",
+    );
+  }
+  if (!response.ok)
+    throw new AppError(
+      response.status === 429 ? 429 : 503,
+      "AUDIO_UNAVAILABLE",
+      "Audio service is unavailable.",
+    );
+  const data = await response.json();
+  const encoded = data.audios?.[0];
+  if (
+    typeof encoded !== "string" ||
+    !encoded.length ||
+    encoded.length > 8_000_000
+  )
+    throw new AppError(502, "AUDIO_INVALID", "Invalid audio response.");
+  const wav = Buffer.from(encoded, "base64");
+  if (
+    wav.toString("ascii", 0, 4) !== "RIFF" ||
+    wav.toString("ascii", 8, 12) !== "WAVE"
+  )
+    throw new AppError(502, "AUDIO_INVALID", "Invalid audio format.");
+  return new Uint8Array(wav);
+}

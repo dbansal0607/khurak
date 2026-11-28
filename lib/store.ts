@@ -1,0 +1,286 @@
+import { createClient, type Client } from "@libsql/client";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import {
+  WEEK,
+  issuesFor,
+  makeCard,
+  type Card,
+  type Draft,
+  type Extraction,
+  type Review,
+} from "./domain";
+import { AppError } from "./errors";
+
+const globalDB = globalThis as typeof globalThis & {
+  khurakDb?: Promise<Client>;
+  khurakNextPurge?: number;
+};
+const now = () => Date.now();
+const missing = () =>
+  new AppError(
+    404,
+    "UNAVAILABLE",
+    "This draft or card is unavailable or has expired.",
+  );
+const stale = () =>
+  new AppError(
+    409,
+    "STALE_REVISION",
+    "This draft changed. Reload the latest version before continuing.",
+  );
+export const secret = () => randomBytes(32).toString("base64url");
+export const digest = (value: string) =>
+  createHash("sha256").update(value).digest("hex");
+export const sqliteUrl = (filename: string) =>
+  "file:" + encodeURIComponent(filename.replaceAll("\\", "/"));
+export async function getDb() {
+  if (!globalDB.khurakDb)
+    globalDB.khurakDb = initialize().catch((e) => {
+      delete globalDB.khurakDb;
+      throw e;
+    });
+  const db = await globalDB.khurakDb;
+  const timestamp = now();
+  if (timestamp >= (globalDB.khurakNextPurge || 0)) {
+    globalDB.khurakNextPurge = timestamp + 60000;
+    try {
+      await db.batch(["drafts","cards","buckets"].map(table=>({
+        sql:"DELETE FROM "+table+" WHERE expires <= ?",args:[timestamp]
+      })), "write");
+    } catch (error) {
+      globalDB.khurakNextPurge = 0;
+      throw error;
+    }
+  }
+  return db;
+}
+async function initialize() {
+  const remote = process.env.STORAGE_MODE === "turso";
+  if (process.env.RENDER && !remote)
+    throw new Error("Render requires Turso storage");
+  let db: Client;
+  if (remote) {
+    if (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN)
+      throw new Error("Missing hosted storage configuration");
+    db = createClient({
+      url: process.env.TURSO_DATABASE_URL,
+      authToken: process.env.TURSO_AUTH_TOKEN,
+    });
+  } else {
+    const directory = path.resolve(process.env.KHURAK_DATA_DIR || ".data");
+    mkdirSync(directory, { recursive: true });
+    db = createClient({ url: sqliteUrl(path.join(directory, "khurak.db")) });
+    await db.execute("PRAGMA journal_mode=WAL");
+    await db.execute("PRAGMA busy_timeout=5000");
+  }
+  await db.batch(
+    [
+      "CREATE TABLE IF NOT EXISTS drafts (id TEXT PRIMARY KEY, owner TEXT NOT NULL, revision INTEGER NOT NULL, expires INTEGER NOT NULL, data TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS cards (token TEXT PRIMARY KEY, source TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, data TEXT NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS buckets (id TEXT PRIMARY KEY, hits INTEGER NOT NULL, expires INTEGER NOT NULL)",
+      "CREATE INDEX IF NOT EXISTS drafts_expiry ON drafts(expires)",
+      "CREATE INDEX IF NOT EXISTS cards_expiry ON cards(expires)",
+      "CREATE INDEX IF NOT EXISTS buckets_expiry ON buckets(expires)",
+    ],
+    "write",
+  );
+  return db;
+}
+export async function quota(
+  scope: string,
+  subject: string,
+  max: number,
+  windowMs: number,
+  units = 1,
+) {
+  const db = await getDb(),
+    timestamp = now();
+  const start = Math.floor(timestamp / windowMs) * windowMs;
+  const result = await db.execute({
+    sql: "INSERT INTO buckets(id,hits,expires) SELECT ?,?,? WHERE ? <= ? ON CONFLICT(id) DO UPDATE SET hits=hits+excluded.hits WHERE hits <= ? RETURNING hits",
+    args: [
+      scope + ":" + digest(subject) + ":" + start,
+      units,
+      start + windowMs,
+      units,
+      max,
+      max - units,
+    ],
+  });
+  if (!result.rows.length)
+    throw new AppError(
+      429,
+      "RATE_LIMIT",
+      "Request limit reached. Please try again later.",
+    );
+}
+export async function createDraft(
+  owner: string,
+  transcript: string,
+): Promise<Draft> {
+  const db = await getDb(),
+    timestamp = now();
+  const draft: Draft = {
+    id: randomUUID(),
+    revision: 1,
+    state: "DRAFT",
+    transcript,
+    extraction: null,
+    review: null,
+    verified: null,
+    cardToken: null,
+    expiresAt: timestamp + WEEK,
+  };
+  await db.execute({
+    sql: "INSERT INTO drafts VALUES(?,?,?,?,?)",
+    args: [draft.id, digest(owner), 1, draft.expiresAt, JSON.stringify(draft)],
+  });
+  return draft;
+}
+export async function getDraft(id: string, owner = ""): Promise<Draft> {
+  const db = await getDb();
+  const row = (
+    await db.execute({
+      sql: "SELECT data FROM drafts WHERE id=? AND owner=? AND expires>?",
+      args: [id, digest(owner), now()],
+    })
+  ).rows[0];
+  if (!row) throw missing();
+  return JSON.parse(String(row.data));
+}
+export async function getCard(token: string): Promise<Card | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const db = await getDb();
+  const row = (
+    await db.execute({
+      sql: "SELECT data FROM cards WHERE token=? AND expires>?",
+      args: [token, now()],
+    })
+  ).rows[0];
+  return row ? JSON.parse(String(row.data)) : null;
+}
+export function checkRevision(
+  d: Draft,
+  rev: number,
+  ...states: Draft["state"][]
+) {
+  if (d.revision !== rev) throw stale();
+  if (!states.includes(d.state))
+    throw new AppError(
+      409,
+      "INVALID_STATE",
+      "This action is unavailable at the current review step.",
+    );
+}
+async function update(draft: Draft, owner: string, change: Partial<Draft>) {
+  const db = await getDb();
+  const next = { ...draft, ...change, revision: draft.revision + 1 };
+  const result = await db.execute({
+    sql: "UPDATE drafts SET revision=?,data=? WHERE id=? AND owner=? AND revision=? AND expires>?",
+    args: [
+      next.revision,
+      JSON.stringify(next),
+      draft.id,
+      digest(owner),
+      draft.revision,
+      now(),
+    ],
+  });
+  if (!result.rowsAffected) throw stale();
+  return next;
+}
+export function saveExtraction(d: Draft, owner: string, result: Extraction) {
+  return update(d, owner, {
+    extraction: result,
+    review: { rows: result.rows, pharmacistPhone: "", sharePhone: false },
+    state: "NEEDS_REVIEW",
+  });
+}
+export function saveTranscript(d: Draft, owner: string, transcript: string) {
+  return update(d, owner, {
+    transcript,
+    extraction: null,
+    review: null,
+    verified: null,
+    state: "DRAFT",
+  });
+}
+export function saveReview(d: Draft, owner: string, review: Review) {
+  if (
+    !d.extraction ||
+    review.rows.length !== d.extraction.rows.length ||
+    review.rows.some((r, i) => r.id !== d.extraction!.rows[i].id)
+  ) {
+    throw new AppError(
+      422,
+      "INVALID_ROWS",
+      "Medicine identifiers must match the extracted packages.",
+    );
+  }
+  if (!review.sharePhone) review = { ...review, pharmacistPhone: "" };
+  return update(d, owner, { review, verified: null, state: "NEEDS_REVIEW" });
+}
+function requireComplete(d: Draft) {
+  if (!d.review || !d.extraction)
+    throw new AppError(
+      422,
+      "REVIEW_BLOCKED",
+      "Extract and review the transcript first.",
+    );
+  const issues = issuesFor(d.extraction, d.review);
+  if (issues.length)
+    throw new AppError(422, "REVIEW_BLOCKED", issues[0].message);
+  return makeCard(d.review, d.extraction.mode, 0);
+}
+export function verify(d: Draft, owner: string) {
+  return update(d, owner, { state: "VERIFIED", verified: requireComplete(d) });
+}
+export async function publish(
+  id: string,
+  owner: string,
+  rev: number,
+): Promise<Draft> {
+  const db = await getDb();
+  const d = await getDraft(id, owner);
+  if (d.state === "PUBLISHED" && (rev === d.revision - 1 || rev === d.revision))
+    return d;
+  checkRevision(d, rev, "VERIFIED");
+  const checked = requireComplete(d);
+  if (!d.verified || JSON.stringify(checked) !== JSON.stringify(d.verified))
+    throw stale();
+  const timestamp = now(),
+    expires = timestamp + WEEK,
+    token = secret();
+  const snapshot = { ...d.verified, expiresAt: expires };
+  const next: Draft = {
+    ...d,
+    cardToken: token,
+    revision: rev + 1,
+    state: "PUBLISHED",
+  };
+  // Both statements observe the same reviewed revision inside one write transaction.
+  const guard = " WHERE id=? AND owner=? AND revision=? AND expires>?";
+  const condition = [id, digest(owner), rev, timestamp];
+  const result = await db.batch(
+    [
+      {
+        sql:
+          "INSERT INTO cards(token,source,expires,data) SELECT ?,id,?,? FROM drafts" +
+          guard,
+        args: [token, expires, JSON.stringify(snapshot), ...condition],
+      },
+      {
+        sql: "UPDATE drafts SET revision=?,data=?" + guard,
+        args: [next.revision, JSON.stringify(next), ...condition],
+      },
+    ],
+    "write",
+  );
+  if (result[0].rowsAffected) return next;
+  const winner = await getDraft(id, owner);
+  if (winner.state === "PUBLISHED" && winner.revision === rev + 1)
+    return winner;
+  throw stale();
+}

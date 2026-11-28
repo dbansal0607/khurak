@@ -1,0 +1,22 @@
+services:
+  web:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      ENABLE_LIVE: ${ENABLE_LIVE:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      STORAGE_MODE: local
+      ENABLE_SARVAM: ${ENABLE_SARVAM:-false}
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+    volumes:
+      - khurak_data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+volumes:
+  khurak_data:

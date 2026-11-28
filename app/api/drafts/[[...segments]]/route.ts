@@ -1,0 +1,139 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { reviewSchema, WEEK } from "@/lib/domain";
+import { AppError } from "@/lib/errors";
+import { extractDemo, extractGemini, liveStatus } from "@/lib/extraction";
+import { appOrigin, OWNER_COOKIE } from "@/lib/config";
+import * as store from "@/lib/store";
+import { readBody } from "@/lib/http";
+
+export const dynamic = "force-dynamic";
+const textSchema = z
+  .string()
+  .min(1)
+  .max(4000)
+  .refine((t) => t.trim().length > 0);
+const rev = z.number().int().positive();
+const createBody = z.strictObject({ transcript: textSchema });
+const patchBody = z.union([
+  z.strictObject({ revision: rev, transcript: textSchema }),
+  z.strictObject({ revision: rev, review: reviewSchema }),
+]);
+type Context = { params: Promise<{ segments?: string[] }> };
+function reply(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+async function route(req: NextRequest, ctx: Context) {
+  try {
+    const parts = (await ctx.params).segments || [];
+    const [id, action] = parts;
+    const cookie = req.cookies.get(OWNER_COOKIE)?.value || "";
+    const owner = /^[A-Za-z0-9_-]{43}$/.test(cookie) ? cookie : "";
+    const invalid = () =>
+      new AppError(404, "UNAVAILABLE", "This action or draft is unavailable.");
+    if (parts.length > 2) throw invalid();
+    if (req.method === "GET") {
+      if (!id || action || !owner) throw invalid();
+      return reply(await store.getDraft(id, owner));
+    }
+    const body = await readBody(req);
+    if (!id && req.method === "POST") {
+      const input = createBody.parse(body),
+        capability = owner || store.secret();
+      await store.quota("all-creates", "global", 100, 3600000);
+      await store.quota("creates", capability, 10, 600000);
+      const draft = await store.createDraft(capability, input.transcript);
+      const response = reply(draft, 201);
+      response.cookies.set(OWNER_COOKIE, capability, {
+        httpOnly: true,
+        sameSite: "strict",
+        secure: appOrigin().startsWith("https:"),
+        path: "/",
+        maxAge: WEEK / 1000,
+      });
+      return response;
+    }
+    if (!id || !owner) throw invalid();
+    const draft = await store.getDraft(id, owner);
+    if (req.method === "PATCH" && !action) {
+      const input = patchBody.parse(body);
+      if ("transcript" in input) {
+        store.checkRevision(
+          draft,
+          input.revision,
+          "DRAFT",
+          "NEEDS_REVIEW",
+          "VERIFIED",
+        );
+        return reply(
+          await store.saveTranscript(draft, owner, input.transcript),
+        );
+      }
+      store.checkRevision(draft, input.revision, "NEEDS_REVIEW", "VERIFIED");
+      return reply(await store.saveReview(draft, owner, input.review));
+    }
+    if (req.method !== "POST") throw invalid();
+    if (action === "extract") {
+      const input = z
+        .strictObject({ revision: rev, mode: z.enum(["demo", "gemini"]) })
+        .parse(body);
+      store.checkRevision(draft, input.revision, "DRAFT");
+      if (input.mode === "gemini" && liveStatus())
+        throw new AppError(503, "LIVE_UNAVAILABLE", liveStatus());
+      await store.quota("extract:" + input.mode, owner, 10, 600000);
+      if (input.mode === "gemini")
+        await store.quota("all-live", "global", 25, 86400000);
+      const result =
+        input.mode === "demo"
+          ? extractDemo(draft.transcript)
+          : await extractGemini(draft.transcript);
+      return reply(await store.saveExtraction(draft, owner, result));
+    }
+    if (action === "verify") {
+      const input = z
+        .strictObject({ revision: rev, assertedDemoReview: z.literal(true) })
+        .parse(body);
+      store.checkRevision(draft, input.revision, "NEEDS_REVIEW");
+      return reply(await store.verify(draft, owner));
+    }
+    if (action === "publish") {
+      const input = z.strictObject({ revision: rev }).parse(body);
+      if (draft.state !== "PUBLISHED")
+        await store.quota("publish", owner, 6, 600000);
+      return reply(
+        await store.publish(id, owner, input.revision),
+        draft.state === "PUBLISHED" ? 200 : 201,
+      );
+    }
+    throw invalid();
+  } catch (e) {
+    if (e instanceof z.ZodError)
+      return reply(
+        {
+          error: {
+            code: "INVALID_REQUEST",
+            message: "Invalid or unexpected request fields.",
+          },
+        },
+        400,
+      );
+    const error =
+      e instanceof AppError
+        ? e
+        : new AppError(
+            503,
+            "STORAGE_UNAVAILABLE",
+            "Storage is temporarily unavailable. Please retry.",
+          );
+    const response = reply(
+      { error: { code: error.code, message: error.message } },
+      error.status,
+    );
+    if (error.status === 429) response.headers.set("Retry-After", "600");
+    return response;
+  }
+}
+export { route as GET, route as POST, route as PATCH };

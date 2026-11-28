@@ -1,7 +1,8 @@
 import { AppError } from "./errors";
+import type { Language } from "./language";
 export const sarvamEnabled = () =>
   Boolean(process.env.ENABLE_SARVAM === "true" && process.env.SARVAM_API_KEY);
-export async function synthesizeReviewedLine(text: string) {
+export async function synthesizeReviewedLine(text: string, language: Language = "hi") {
   if (!sarvamEnabled())
     throw new AppError(
       503,
@@ -26,7 +27,7 @@ export async function synthesizeReviewedLine(text: string) {
       },
       body: JSON.stringify({
         text,
-        target_language_code: "hi-IN",
+        target_language_code: language === "en" ? "en-IN" : "hi-IN",
         model: "bulbul:v3",
         speaker: "shubh",
         output_audio_codec: "wav",

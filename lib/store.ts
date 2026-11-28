@@ -12,6 +12,7 @@ import {
   type Review,
 } from "./domain";
 import { AppError } from "./errors";
+import { languageOf, type Language } from "./language";
 
 const globalDB = globalThis as typeof globalThis & {
   khurakDb?: Promise<Client>;
@@ -119,11 +120,13 @@ export async function quota(
 export async function createDraft(
   owner: string,
   transcript: string,
+  language: Language = "hi",
 ): Promise<Draft> {
   const db = await getDb(),
     timestamp = now();
   const draft: Draft = {
     id: randomUUID(),
+    language,
     revision: 1,
     state: "DRAFT",
     transcript,
@@ -198,9 +201,10 @@ export function saveExtraction(d: Draft, owner: string, result: Extraction) {
     state: "NEEDS_REVIEW",
   });
 }
-export function saveTranscript(d: Draft, owner: string, transcript: string) {
+export function saveTranscript(d: Draft, owner: string, transcript: string, language = languageOf(d.language)) {
   return update(d, owner, {
     transcript,
+    language,
     extraction: null,
     review: null,
     verified: null,
@@ -232,7 +236,7 @@ function requireComplete(d: Draft) {
   const issues = issuesFor(d.extraction, d.review);
   if (issues.length)
     throw new AppError(422, "REVIEW_BLOCKED", issues[0].message);
-  return makeCard(d.review, d.extraction.mode, 0);
+  return makeCard(d.review, d.extraction.mode, 0, languageOf(d.language));
 }
 export function verify(d: Draft, owner: string) {
   return update(d, owner, { state: "VERIFIED", verified: requireComplete(d) });
@@ -248,12 +252,16 @@ export async function publish(
     return d;
   checkRevision(d, rev, "VERIFIED");
   const checked = requireComplete(d);
-  if (!d.verified || JSON.stringify(checked) !== JSON.stringify(d.verified))
-    throw stale();
+  if (!d.verified) throw stale();
+  // Pre-language snapshots used hi-IN and had no separate duration property.
+  const comparable = d.verified.locale === "hi-IN" && !d.language
+    ? { ...checked, locale: "hi-IN", medicines: checked.medicines.map(({ days, ...m }) => m) }
+    : checked;
+  if (JSON.stringify(comparable) !== JSON.stringify(d.verified)) throw stale();
   const timestamp = now(),
     expires = timestamp + WEEK,
     token = secret();
-  const snapshot = { ...d.verified, expiresAt: expires };
+  const snapshot = { ...checked, createdAt: timestamp, expiresAt: expires };
   const next: Draft = {
     ...d,
     cardToken: token,

@@ -1,5 +1,7 @@
 # Data and API contracts · implemented release
 
+Draft creation and transcript replacement accept an optional `language` of `hi`, `en` or `hinglish`. A new draft defaults to Hindi. Replacing a transcript clears its extraction and approval. Published JSON carries the reviewed locale, a publication timestamp and each medicine’s reviewed duration in days (empty when unspecified). Previous `hi-IN` cards remain readable. A verified legacy draft can publish after the server compares its original snapshot to an equivalent Hindi projection. Existing SQLite tables require no migration.
+
 The shared Zod schemas, TypeScript types and public-card projection live in [lib/domain.ts](../lib/domain.ts). All timestamps in this implementation are UTC Unix **milliseconds**. Revisions start at one and increase on persistent updates. Clinical data is fictional.
 
 ## Four records with different readers

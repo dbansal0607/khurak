@@ -136,9 +136,9 @@ test("mobile home reflows and browser microphone failure preserves input", async
   });
   await page.goto("/");
   await page.getByLabel("Medicine instructions").fill("Fictional transcript");
-  await page.getByRole("button", { name: "Browser mic" }).click();
+  await page.getByRole("button", { name: /Browser mic|ब्राउज़र माइक/ }).click();
   await expect(page.getByRole("status")).toContainText(
-    "Browser mic unavailable",
+    /Browser mic unavailable|ब्राउज़र माइक उपलब्ध नहीं है/,
   );
   await expect(page.getByLabel("Medicine instructions")).toHaveValue(
     "Fictional transcript",

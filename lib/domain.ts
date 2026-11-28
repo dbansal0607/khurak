@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pick, type Language } from "./language";
 
 export const WEEK = 7 * 24 * 60 * 60 * 1000;
 export const slots = ["morning", "afternoon", "night"] as const;
@@ -69,12 +70,13 @@ export const reviewSchema = z.strictObject({
 export type Occurrence = z.infer<typeof occurrenceSchema>;
 export type Medicine = z.infer<typeof medicineSchema>;
 export type Review = z.infer<typeof reviewSchema>;
-export type Mode = "demo" | "gemini";
+export type Mode = "demo" | "local" | "gemini";
 export type Evidence = {
   id: string;
   quote: string;
   warnings: string[];
   corrections: string[];
+  expectedFrequency?: number;
 };
 export type Extraction = { rows: Medicine[]; evidence: Evidence[]; mode: Mode };
 export type Issue = { id: string; message: string };
@@ -85,15 +87,18 @@ export type PatientMedicine = {
   name: string;
   strength: string;
   instructions: PatientItem[];
+  days?: string;
 };
 export type Card = {
   medicines: PatientMedicine[];
   mode: Mode;
   pharmacistPhone: string;
-  locale: "hi-IN";
+  locale: Language | "hi-IN";
+  createdAt?: number;
   expiresAt: number;
 };
 export type Draft = {
+  language?: Language;
   id: string;
   state: "DRAFT" | "NEEDS_REVIEW" | "VERIFIED" | "PUBLISHED";
   revision: number;
@@ -136,7 +141,7 @@ export function issuesFor(extracted: Extraction, review: Review): Issue[] {
     const flag = (message: string) => add(row.id, message);
     if (!row.name.trim()) flag("Confirm the medicine name on the package.");
     if (!row.matched)
-      flag("Confirm the package, source directions and Hindi wording.");
+      flag("Confirm the package, source directions and patient wording.");
     if (!row.occurrences.length)
       flag("Add a scheduled dose or an as-needed dose.");
     if (row.days && !/^[1-9]\d{0,3}$/.test(row.days))
@@ -168,6 +173,8 @@ export function issuesFor(extracted: Extraction, review: Review): Issue[] {
     } else if (row.condition || row.limit)
       flag("Remove as-needed details or select an as-needed schedule.");
     const evidence = extracted.evidence[i];
+    if (evidence.expectedFrequency && (row.occurrences.length !== evidence.expectedFrequency || seen.has("prn")))
+      flag("Match the number of scheduled doses to the stated daily frequency.");
     if (
       hasIdentityConflict(evidence) &&
       row.confirmedName?.trim() !== row.name.trim()
@@ -196,9 +203,17 @@ export function hasIdentityConflict(evidence: Evidence) {
     ) || /doctor ne.+likha|डॉक्टर ने.+लिख/i.test(evidence.quote)
   );
 }
-export function makeCard(review: Review, mode: Mode, expiresAt: number): Card {
+export function timingLabel(section: Section, language: Language) {
+  const en = { morning: "Morning", afternoon: "Afternoon", night: "Night", clock: "At the scheduled time", prn: "As needed" };
+  const roman = { morning: "Subah", afternoon: "Dopahar", night: "Raat", clock: "Tay samay par", prn: "Zaroorat par" };
+  return pick(language, en[section], sectionTitles[section], roman[section]);
+}
+export function makeCard(review: Review, mode: Mode, expiresAt: number, language: Language = "hi"): Card {
+  const romanUnits = { tablet: "goli", capsule: "capsule", ml: "ml", drop: "boond" };
+  const englishFoods = { "": "", empty_stomach: "On an empty stomach", before_food: "Before food", with_food: "With food", after_food: "After food" };
+  const romanFoods = { "": "", empty_stomach: "Khaali pet", before_food: "Khaane se pehle", with_food: "Khaane ke saath", after_food: "Khaane ke baad" };
   return {
-    locale: "hi-IN",
+    locale: language,
     mode,
     expiresAt,
     pharmacistPhone: review.sharePhone ? review.pharmacistPhone : "",
@@ -206,14 +221,17 @@ export function makeCard(review: Review, mode: Mode, expiresAt: number): Card {
       number: i + 1,
       name: r.name,
       strength: r.strength,
+      days: r.days,
       instructions: r.occurrences
         .filter((d) => d.when)
         .map((d) => {
           const section = d.when as Section;
           const details = [
-            d.amount && d.unit ? d.amount + " " + hindiUnits[d.unit] : "",
-            hindiFoods[r.food],
-            r.days ? r.days + " दिन" : "",
+            d.amount && d.unit ? d.amount + " " + pick(language,
+              d.unit === "ml" || d.amount === "1" || d.amount.includes("/") ? d.unit : d.unit + "s",
+              hindiUnits[d.unit], romanUnits[d.unit]) : "",
+            pick(language, englishFoods[r.food], hindiFoods[r.food], romanFoods[r.food]),
+            r.days ? r.days + " " + pick(language, r.days === "1" ? "day" : "days", "दिन", "din") : "",
             section === "prn" ? r.condition : "",
             section === "prn" ? r.limit : "",
             r.notes,
@@ -221,7 +239,7 @@ export function makeCard(review: Review, mode: Mode, expiresAt: number): Card {
           return {
             section,
             time: section === "clock" ? d.time : "",
-            text: details.filter(Boolean).join("। "),
+            text: details.filter(Boolean).join(language === "hi" ? "। " : ". "),
           };
         }),
     })),
@@ -237,18 +255,18 @@ export function entriesFor(card: Card, section: Section) {
     entries.sort((a, b) => a.dose.time.localeCompare(b.dose.time));
   return entries;
 }
-export function spokenLine(m: PatientMedicine, d: PatientItem) {
+export function spokenLine(m: PatientMedicine, d: PatientItem, language: Language = "hi") {
   return [
-    sectionTitles[d.section],
-    d.time ? d.time + " बजे" : "",
-    "दवा नंबर " + m.number,
-    markers[m.number - 1][1],
+    timingLabel(d.section, language),
+    d.time ? d.time + pick(language, "", " बजे", " baje") : "",
+    pick(language, "Medicine number ", "दवा नंबर ", "Dawai number ") + m.number,
+    markers[m.number - 1][language === "hi" ? 1 : 0],
     m.name,
     m.strength,
     d.text,
   ]
     .filter(Boolean)
-    .join("। ");
+    .join(language === "hi" ? "। " : ". ");
 }
 export function shareUrl(cardUrl: string, phone = "") {
   if (phone && !phonePattern.test(phone)) return "";

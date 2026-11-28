@@ -1,5 +1,7 @@
 # Khurak
 
+**Product revision in progress.** The draft and card API support English, Hindi (default) and Roman-script Hinglish. Reviewed names, strengths and quantities remain literal. The browser screens are being connected to this contract in the next milestone.
+
 **Har Dawai Ki Pehchaan, Har Khurak Ki Samajh.** Khurak helps someone match a numbered physical medicine package to a readable, spoken Hindi card. The pharmacist dictates a fictional prescription, checks the extracted details and prints the same number and shape that the patient sees on their phone.
 
 ## Run from a fresh clone

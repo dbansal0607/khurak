@@ -59,6 +59,18 @@ test("seven-day lifetimes, owner isolation, versioned verification, idempotent p
     (await second.execute("SELECT count(*) AS n FROM cards")).rows[0].n,
     1,
   );
+  let legacy = await store.createDraft(owner, samples[4].text);
+  legacy = await store.saveExtraction(legacy, owner, extractDemo(legacy.transcript));
+  legacy = await store.saveReview(legacy, owner, review);
+  legacy = await store.verify(legacy, owner);
+  delete legacy.language;
+  legacy.verified!.locale = "hi-IN";
+  for (const m of legacy.verified!.medicines) delete m.days;
+  await second.execute({sql: "UPDATE drafts SET data=? WHERE id=?", args: [JSON.stringify(legacy), legacy.id]});
+  const upgraded = await store.publish(legacy.id, owner, legacy.revision);
+  const migrated = await store.getCard(upgraded.cardToken!);
+  assert.equal(migrated?.locale, "hi");
+  assert.equal(migrated?.createdAt, publishAt);
   second.close();
   clock.mock.mockImplementation(() => start + WEEK);
   await assert.rejects(store.getDraft(d.id, owner), /expired/);

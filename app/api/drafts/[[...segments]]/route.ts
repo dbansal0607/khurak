@@ -6,6 +6,7 @@ import { extractDemo, extractGemini, liveStatus } from "@/lib/extraction";
 import { appOrigin, OWNER_COOKIE } from "@/lib/config";
 import * as store from "@/lib/store";
 import { readBody } from "@/lib/http";
+import { languages, languageOf } from "@/lib/language";
 
 export const dynamic = "force-dynamic";
 const textSchema = z
@@ -14,9 +15,10 @@ const textSchema = z
   .max(4000)
   .refine((t) => t.trim().length > 0);
 const rev = z.number().int().positive();
-const createBody = z.strictObject({ transcript: textSchema });
+const language = z.enum(languages).optional();
+const createBody = z.strictObject({ transcript: textSchema, language });
 const patchBody = z.union([
-  z.strictObject({ revision: rev, transcript: textSchema }),
+  z.strictObject({ revision: rev, transcript: textSchema, language }),
   z.strictObject({ revision: rev, review: reviewSchema }),
 ]);
 type Context = { params: Promise<{ segments?: string[] }> };
@@ -45,7 +47,7 @@ async function route(req: NextRequest, ctx: Context) {
         capability = owner || store.secret();
       await store.quota("all-creates", "global", 100, 3600000);
       await store.quota("creates", capability, 10, 600000);
-      const draft = await store.createDraft(capability, input.transcript);
+      const draft = await store.createDraft(capability, input.transcript, input.language);
       const response = reply(draft, 201);
       response.cookies.set(OWNER_COOKIE, capability, {
         httpOnly: true,
@@ -69,7 +71,7 @@ async function route(req: NextRequest, ctx: Context) {
           "VERIFIED",
         );
         return reply(
-          await store.saveTranscript(draft, owner, input.transcript),
+          await store.saveTranscript(draft, owner, input.transcript, input.language),
         );
       }
       store.checkRevision(draft, input.revision, "NEEDS_REVIEW", "VERIFIED");
@@ -88,8 +90,8 @@ async function route(req: NextRequest, ctx: Context) {
         await store.quota("all-live", "global", 25, 86400000);
       const result =
         input.mode === "demo"
-          ? extractDemo(draft.transcript)
-          : await extractGemini(draft.transcript);
+          ? extractDemo(draft.transcript, languageOf(draft.language))
+          : await extractGemini(draft.transcript, languageOf(draft.language));
       return reply(await store.saveExtraction(draft, owner, result));
     }
     if (action === "verify") {

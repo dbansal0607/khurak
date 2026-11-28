@@ -1,5 +1,7 @@
 # Voice and audio
 
+English narration selects en-IN when available and falls back to another installed English voice. Hindi and Hinglish use Hindi voices. The card retains the reviewed text when a suitable voice is unavailable. Optional server audio selects en-IN or hi-IN from the published card.
+
 ## How words reach the reviewer
 
 ```mermaid

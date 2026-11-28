@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Volume2 } from "lucide-react";
+import { pick, type Language } from "@/lib/language";
+import { selectVoice, voiceLocale } from "@/lib/voices";
 
 type Recognition = {
   lang: string;
@@ -27,23 +29,26 @@ function engine() {
     ? w.SpeechRecognition || w.webkitSpeechRecognition
     : undefined;
 }
-export function DictateButton({ onWords }: { onWords: (s: string) => void }) {
+export function DictateButton({ onWords, language = "hi" }: { onWords: (s: string) => void; language?: Language }) {
+  const t = (en: string, hi: string, hinglish: string) => pick(language, en, hi, hinglish);
   const [listening, setListening] = useState(false),
     [status, setStatus] = useState("");
   const active = useRef<Recognition | null>(null),
     callback = useRef(onWords);
   callback.current = onWords;
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    setListening(false);
+    setStatus("");
+    return () => {
       if (active.current) {
         active.current.onend = null;
         active.current.onresult = null;
         active.current.onerror = null;
         active.current.abort();
+        active.current = null;
       }
-    },
-    [],
-  );
+    };
+  }, [language]);
   function toggle() {
     if (active.current) {
       active.current.stop();
@@ -52,13 +57,13 @@ export function DictateButton({ onWords }: { onWords: (s: string) => void }) {
     const Ctor = engine();
     if (!Ctor) {
       setStatus(
-        "Browser mic unavailable. Use Wispr Flow, keyboard dictation or type.",
+        t("Browser mic unavailable. Use Wispr Flow, keyboard dictation or type.", "ब्राउज़र माइक उपलब्ध नहीं है। Wispr Flow, कीबोर्ड माइक या टाइपिंग का उपयोग करें।", "Browser mic nahi mil raha. Wispr Flow, keyboard mic ya typing istemaal karein."),
       );
       return;
     }
     const rec = new Ctor();
     active.current = rec;
-    rec.lang = "hi-IN";
+    rec.lang = voiceLocale(language);
     rec.interimResults = false;
     rec.continuous = false;
     let nextIndex = 0;
@@ -77,10 +82,8 @@ export function DictateButton({ onWords }: { onWords: (s: string) => void }) {
     rec.onerror = (e) => {
       setStatus(
         e.error === "not-allowed"
-          ? "Microphone permission denied. Allow it in browser settings or type."
-          : "Speech input unavailable (" +
-              e.error +
-              "). Your text is preserved.",
+          ? t("Microphone permission denied. Allow it in browser settings or type.", "माइक की अनुमति नहीं मिली। ब्राउज़र सेटिंग्स में अनुमति दें या टाइप करें।", "Mic ki permission nahi mili. Browser settings mein allow karein ya type karein.")
+          : t("Speech input unavailable. Your text is preserved.", "माइक उपलब्ध नहीं है। आपका लिखा हुआ पाठ सुरक्षित है।", "Voice input nahi mil raha. Aapka likha hua text surakshit hai."),
       );
       setListening(false);
     };
@@ -94,7 +97,7 @@ export function DictateButton({ onWords }: { onWords: (s: string) => void }) {
       setStatus("");
     } catch {
       active.current = null;
-      setStatus("Could not start the microphone. Try again or type.");
+      setStatus(t("Could not start the microphone. Try again or type.", "माइक शुरू नहीं हुआ। फिर कोशिश करें या टाइप करें।", "Mic shuru nahi hua. Dobara koshish karein ya type karein."));
     }
   }
   return (
@@ -106,7 +109,7 @@ export function DictateButton({ onWords }: { onWords: (s: string) => void }) {
         aria-pressed={listening}
       >
         {listening ? <Square size={16} /> : <Mic size={17} />}{" "}
-        {listening ? "Stop listening" : "Browser mic"}
+        {listening ? t("Stop listening", "माइक बंद करें", "Mic band karein") : t("Browser mic", "ब्राउज़र माइक", "Browser mic")}
       </button>
       {status && <small role="status">{status}</small>}
     </div>
@@ -115,13 +118,16 @@ export function DictateButton({ onWords }: { onWords: (s: string) => void }) {
 type CloudDose = { token: string; number: number; occurrence: number };
 export function Listen({
   lines,
-  label = "सुनिए",
+  label,
   cloud,
+  language = "hi",
 }: {
   lines: string[];
   label?: string;
   cloud?: CloudDose;
+  language?: Language;
 }) {
+  const t = (en: string, hi: string, hinglish: string) => pick(language, en, hi, hinglish);
   const [phase, setPhase] = useState<"idle" | "loading" | "playing">("idle"),
     [error, setError] = useState("");
   const run = useRef(0),
@@ -132,6 +138,8 @@ export function Listen({
   };
   useEffect(() => {
     window.speechSynthesis?.getVoices();
+    setPhase("idle");
+    setError("");
     const stop = () => {
       run.current++;
       clear();
@@ -145,7 +153,7 @@ export function Listen({
       clear();
       if (utter.current) window.speechSynthesis?.cancel();
     };
-  }, []);
+  }, [language]);
   function toggle() {
     const synth = window.speechSynthesis;
     window.dispatchEvent(new Event("khurak-stop"));
@@ -153,21 +161,18 @@ export function Listen({
     setError("");
     if (phase !== "idle") return;
     if (!synth) {
-      setError("आवाज़ उपलब्ध नहीं है। निर्देश नीचे पढ़ें।");
+      setError(t("Audio is unavailable. Read the instructions below.", "आवाज़ उपलब्ध नहीं है। निर्देश नीचे पढ़ें।", "Awaaz nahi mil rahi. Neeche nirdesh padhein."));
       return;
     }
     const id = ++run.current;
     setPhase("loading");
     const start = () => {
       if (run.current !== id) return;
-      const voice = synth
-        .getVoices()
-        .filter((v) => /^hi(?:-|_|$)/i.test(v.lang))
-        .sort((a, b) => Number(b.localService) - Number(a.localService))[0];
+      const voice = selectVoice(synth.getVoices(), language);
       if (!voice) {
         setPhase("idle");
         setError(
-          "हिंदी आवाज़ उपलब्ध नहीं है। निर्देश पढ़ें या हिंदी वॉइस स्थापित करें।",
+          t("An English voice is unavailable. Read the directions or install an English voice.", "हिंदी आवाज़ उपलब्ध नहीं है। निर्देश पढ़ें या हिंदी वॉइस स्थापित करें।", "Hindi voice nahi mili. Nirdesh padhein ya device mein Hindi voice install karein."),
         );
         return;
       }
@@ -188,7 +193,7 @@ export function Listen({
             run.current++;
             synth.cancel();
             setPhase("idle");
-            setError("आवाज़ शुरू नहीं हुई। दोबारा कोशिश करें।");
+            setError(t("Audio did not start. Try again.", "आवाज़ शुरू नहीं हुई। दोबारा कोशिश करें।", "Awaaz shuru nahi hui. Dobara koshish karein."));
           }
         }, 5000);
         u.onstart = () => {
@@ -207,7 +212,7 @@ export function Listen({
           if (run.current === id) {
             clear();
             setPhase("idle");
-            setError("आवाज़ उपलब्ध नहीं है। निर्देश पढ़ें।");
+            setError(t("Audio is unavailable. Read the instructions.", "आवाज़ उपलब्ध नहीं है। निर्देश पढ़ें।", "Awaaz nahi mil rahi. Nirdesh padhein."));
           }
         };
         synth.speak(u);
@@ -231,18 +236,19 @@ export function Listen({
     <span className="listen-wrap">
       <button type="button" className="listen" onClick={toggle}>
         {phase === "idle" ? <Volume2 size={20} /> : <Square size={18} />}{" "}
-        {phase === "idle" ? label : phase === "loading" ? "रद्द करें" : "रोकें"}
+        {phase === "idle" ? label ?? t("Listen", "सुनिए", "Suniye") : phase === "loading" ? t("Cancel", "रद्द करें", "Radd karein") : t("Stop", "रोकें", "Rokein")}
       </button>
       {error && (
         <>
           <small role="status">{error}</small>
-          {cloud && <CloudListen dose={cloud} />}
+          {cloud && <CloudListen dose={cloud} language={language} />}
         </>
       )}
     </span>
   );
 }
-function CloudListen({ dose }: { dose: CloudDose }) {
+function CloudListen({ dose, language }: { dose: CloudDose; language: Language }) {
+  const t = (en: string, hi: string, hinglish: string) => pick(language, en, hi, hinglish);
   const audio = useRef<HTMLAudioElement | null>(null),
     request = useRef<AbortController | null>(null);
   const [active, setActive] = useState(false),
@@ -310,9 +316,9 @@ function CloudListen({ dose }: { dose: CloudDose }) {
   return (
     <>
       <button type="button" className="secondary" onClick={play}>
-        {active ? "रोकें" : "सर्वम से सुनिए"}
+        {active ? t("Stop", "रोकें", "Rokein") : t("Listen with Sarvam", "सर्वम से सुनिए", "Sarvam se suniye")}
       </button>
-      {failed && <small role="status">सर्वम की आवाज़ उपलब्ध नहीं है।</small>}
+      {failed && <small role="status">{t("Sarvam audio is unavailable.", "सर्वम की आवाज़ उपलब्ध नहीं है।", "Sarvam ki awaaz nahi mil rahi.")}</small>}
     </>
   );
 }

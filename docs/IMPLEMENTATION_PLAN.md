@@ -1,5 +1,18 @@
 # Implementation and test plan
 
+## November 28 product revision
+
+The starting release is `fefb55b`. It supports exact demo fixtures, Gemini, reviewed Hindi cards, separate seven-day expiry windows and a tested Docker volume. The revision builds on this release in dependency order.
+
+| Milestone | Acceptance gate |
+|---|---|
+| Language and speech contracts | Three locale values round-trip. Names and amounts survive projection. Legacy verified drafts still publish. |
+| Local rules and pharmacist workspace | Editable custom dictation, uncertainty blockers, compact review, and a deliberate revision-specific confirmation. |
+| Patient wallet and reminders | One card per label, device-local completion and undo, exact-clock opt-in reminders and an isolated demonstration. |
+| Sharing and release evidence | Validate manual HTTPS sharing, repeat Docker and mobile browser tests, capture real screenshots and record outstanding device checks. |
+
+Each milestone includes a build, automated checks, the corresponding documentation, and a GitHub commit. The following table records the original implementation plan.
+
 **Schedule assumption.** Architecture approved on 28 November IST. The plan assumes two available builders, Windows Flow, one Hindi-capable Android handset, dummy packages and access to a printer. A owns the Node app, storage and release environment. B owns the voice and patient experience, physical props and recording. Pair for cross-device and fresh-clone checks. Dates are targets, not completed work.
 
 **Critical path.** Get a real spoken transcript and hear Hindi on the intended phone on the 28th. Persist one keyless reviewed card before investing in live AI. Finish and film a shareable physical-package loop on the 29th. Reserve the 30th for independent judging rehearsal, upload and final verification. Hindi, review integrity and keyless Docker startup take priority over Sarvam, extra language packs and install-prompt polish.

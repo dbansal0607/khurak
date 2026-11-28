@@ -1,5 +1,7 @@
 # Safety and verification
 
+Local extraction tokenizes the complete transcript into named package clauses. Literal amounts, units, strength, food and duration remain separate. An explicit daily frequency creates that many occurrences. The server requires each occurrence to have a checked time and preserves the stated count. Unknown references produce no publishable row. Unrepresented instructions require transcript clarification. Identity conflicts require re-entering the checked package name, in every language.
+
 **Publication means a user asserted a review of fictional materials.** It confers no pharmacist credential, clinical validation, identity authentication or permission for clinical use. Display this distinction on CHECK and use the same terminology in the recording and pitch.
 
 ```mermaid

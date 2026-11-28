@@ -1,5 +1,7 @@
 # Data and API contracts · implemented release
 
+The extraction endpoint accepts `{ revision, mode: "local" }`. It uses the same owner, revision and review state machine as `demo` and `gemini`. `422 LOCAL_CLARIFY` leaves the saved transcript intact. Private evidence may include `expectedFrequency` and `identityConflict`. The server enforces both at verification and publication.
+
 Draft creation and transcript replacement accept an optional `language` of `hi`, `en` or `hinglish`. A new draft defaults to Hindi. Replacing a transcript clears its extraction and approval. Published JSON carries the reviewed locale, a publication timestamp and each medicine’s reviewed duration in days (empty when unspecified). Previous `hi-IN` cards remain readable. A verified legacy draft can publish after the server compares its original snapshot to an equivalent Hindi projection. Existing SQLite tables require no migration.
 
 The shared Zod schemas, TypeScript types and public-card projection live in [lib/domain.ts](../lib/domain.ts). All timestamps in this implementation are UTC Unix **milliseconds**. Revisions start at one and increase on persistent updates. Clinical data is fictional.

@@ -10,6 +10,9 @@ flowchart TD
   M["Tap browser mic · permission + final results"] --> T
   K["Typing, keyboard dictation or explicit sample"] --> T
   T --> B["Banao · save transcript and selected mode"]
+  B --> L["Local · parse literal package and dose clauses"]
+  L -->|supported| V
+  L -->|unrepresented clause| R
   B --> D["Demo · match whole supported example"]
   B --> G["Live · server-side Gemini schema extraction"]
   D -->|known example| V["Validate evidence, flag uncertainties"]

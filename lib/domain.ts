@@ -77,6 +77,7 @@ export type Evidence = {
   warnings: string[];
   corrections: string[];
   expectedFrequency?: number;
+  identityConflict?: boolean;
 };
 export type Extraction = { rows: Medicine[]; evidence: Evidence[]; mode: Mode };
 export type Issue = { id: string; message: string };
@@ -198,7 +199,7 @@ export function issuesFor(extracted: Extraction, review: Review): Issue[] {
 }
 export function hasIdentityConflict(evidence: Evidence) {
   return (
-    evidence.warnings.some((w) =>
+    evidence.identityConflict === true || evidence.warnings.some((w) =>
       /identity|substitut|brand conflict|mismatch/i.test(w),
     ) || /doctor ne.+likha|डॉक्टर ने.+लिख/i.test(evidence.quote)
   );

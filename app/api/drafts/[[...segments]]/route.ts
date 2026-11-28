@@ -7,6 +7,7 @@ import { appOrigin, OWNER_COOKIE } from "@/lib/config";
 import * as store from "@/lib/store";
 import { readBody } from "@/lib/http";
 import { languages, languageOf } from "@/lib/language";
+import { extractLocal } from "@/lib/local-extraction";
 
 export const dynamic = "force-dynamic";
 const textSchema = z
@@ -80,7 +81,7 @@ async function route(req: NextRequest, ctx: Context) {
     if (req.method !== "POST") throw invalid();
     if (action === "extract") {
       const input = z
-        .strictObject({ revision: rev, mode: z.enum(["demo", "gemini"]) })
+        .strictObject({ revision: rev, mode: z.enum(["demo", "local", "gemini"]) })
         .parse(body);
       store.checkRevision(draft, input.revision, "DRAFT");
       if (input.mode === "gemini" && liveStatus())
@@ -91,7 +92,9 @@ async function route(req: NextRequest, ctx: Context) {
       const result =
         input.mode === "demo"
           ? extractDemo(draft.transcript, languageOf(draft.language))
-          : await extractGemini(draft.transcript, languageOf(draft.language));
+          : input.mode === "local"
+            ? extractLocal(draft.transcript, languageOf(draft.language))
+            : await extractGemini(draft.transcript, languageOf(draft.language));
       return reply(await store.saveExtraction(draft, owner, result));
     }
     if (action === "verify") {

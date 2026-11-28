@@ -1,5 +1,7 @@
 # ADR 001 · Stack and external services
 
+**Revision decision.** Run deterministic multilingual extraction inside the same Node process as fixture matching and optional Gemini. Rule-based results have their own `local` mode. No new runtime service, model download or credentials are required. Unsupported grammar returns an editable clarification request.
+
 **Approved on 28 November 2026.** Two builders, a fresh workspace, an Android patient journey and a zero-rupee target favor one deployable application. Decide package patch versions, the container base digest and an available Gemini model at the first build, then commit the npm lockfile and record the tested versions. Vendor documentation establishes capabilities. Eligibility, balances, model access and device behavior still require team checks.
 
 | Layer | Decision and consequence |

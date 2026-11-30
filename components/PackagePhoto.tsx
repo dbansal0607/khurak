@@ -3,8 +3,23 @@ import { useState } from "react";
 import { ImageOff } from "lucide-react";
 import type { PatientMedicine } from "@/lib/domain";
 import type { Language } from "@/lib/language";
+import {
+  inferPackageForm,
+  PackageFormVisual,
+  type PackageForm,
+} from "./PackageFormVisual";
 import { patientCopy } from "./patient-copy";
 import styles from "./Wallet.module.css";
+
+const formKeys: Record<
+  PackageForm,
+  "tabletStrip" | "capsuleStrip" | "syrupBottle" | "dropperBottle"
+> = {
+  tablet: "tabletStrip",
+  capsule: "capsuleStrip",
+  ml: "syrupBottle",
+  drop: "dropperBottle",
+};
 
 export function PackagePhoto({
   medicine,
@@ -15,13 +30,24 @@ export function PackagePhoto({
 }) {
   const { photo } = medicine;
   const [unavailable, setUnavailable] = useState("");
-  if (!photo || unavailable === photo.src)
+  if (!photo || unavailable === photo.src) {
+    const form = inferPackageForm(medicine);
+    const formLabel = patientCopy(language, formKeys[form]);
     return (
-      <p className={styles.photoMissing}>
-        <ImageOff size={17} aria-hidden="true" />
-        {patientCopy(language, "photoMissing")}
-      </p>
+      <div className={styles.photoGuide}>
+        <PackageFormVisual
+          form={form}
+          number={medicine.number}
+          label={formLabel + " · " + medicine.name}
+        />
+        <span className={styles.formTag}>{formLabel}</span>
+        <p className={styles.photoMissing}>
+          <ImageOff size={15} aria-hidden="true" />
+          {patientCopy(language, "photoMissing")}
+        </p>
+      </div>
     );
+  }
   const kind = patientCopy(
     language,
     photo.kind === "reference" ? "reference" : "actual",

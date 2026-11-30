@@ -61,6 +61,111 @@ const patientPhrases = {
     "पैक की फ़ोटो उपलब्ध नहीं है",
     "Pack ki photo uplabdh nahi hai",
   ],
+  tabletStrip: [
+    "Tablet blister strip",
+    "टैबलेट की पट्टी",
+    "Tablet ki patti",
+  ],
+  capsuleStrip: [
+    "Capsule blister strip",
+    "कैप्सूल की पट्टी",
+    "Capsule ki patti",
+  ],
+  syrupBottle: [
+    "Syrup bottle",
+    "सिरप की बोतल",
+    "Syrup ki bottle",
+  ],
+  dropperBottle: [
+    "Dropper bottle",
+    "ड्रॉपर की बोतल",
+    "Dropper ki bottle",
+  ],
+  illustrativeGuide: [
+    "Package shape guide — verify name on pack",
+    "पैक आकार मार्गदर्शिका — पैक पर नाम मिलाएँ",
+    "Pack shape guide — pack par naam milaayein",
+  ],
+  todayProgress: [
+    "Today's progress",
+    "आज की खुराक",
+    "Aaj ki khurak",
+  ],
+  ofTaken: [
+    "doses recorded",
+    "खुराक दर्ज",
+    "khurak darj",
+  ],
+  trackerLanguage: [
+    "Card & tracker language",
+    "कार्ड और रिकॉर्ड की भाषा",
+    "Card aur record ki bhasha",
+  ],
+  previewLabels: [
+    "Label sheet preview",
+    "लेबल शीट देखें",
+    "Label sheet dekhein",
+  ],
+  previewTracker: [
+    "Activity tracker preview",
+    "दैनिक रिकॉर्ड देखें",
+    "Daily record dekhein",
+  ],
+  today: [
+    "Today",
+    "आज",
+    "Aaj",
+  ],
+  totalBoxes: [
+    "Course doses",
+    "कुल खुराक",
+    "Kul khurak",
+  ],
+  allSlots: [
+    "All doses",
+    "सभी समय",
+    "Saare samay",
+  ],
+  allWeeks: [
+    "All weeks",
+    "सभी सप्ताह",
+    "Saare hafte",
+  ],
+  markTodayDone: [
+    "Check off today",
+    "आज की खुराक चिह्नित करें",
+    "Aaj ki khurak tick karein",
+  ],
+  clearMarks: [
+    "Clear marks",
+    "निशान हटाएँ",
+    "Marks hataayein",
+  ],
+  checkedCount: [
+    "Tracker progress",
+    "चिह्नित खुराकें",
+    "Checked khurak",
+  ],
+  todayBadge: [
+    "Today",
+    "आज",
+    "Aaj",
+  ],
+  printLegend: [
+    "☐ = Scheduled dose   ☑ = Taken   — = Day outside course",
+    "☐ = तय खुराक   ☑ = ली गई   — = अवधि से बाहर",
+    "☐ = Tay khurak   ☑ = Li gayi   — = Course se bahar",
+  ],
+  printNotesLine: [
+    "Patient notes / follow-up questions:",
+    "फ़ॉलो-अप के लिए मरीज़ के नोट्स / सवाल:",
+    "Follow-up ke liye patient notes / sawaal:",
+  ],
+  weeksSummary: [
+    "weeks",
+    "सप्ताह",
+    "hafte",
+  ],
   match: [
     "Match the number and shape on your package label. A reference photo may show an earlier package design.",
     "पैक के लेबल पर नंबर और आकार मिलाएँ। संदर्भ फ़ोटो में पैक का पुराना डिज़ाइन हो सकता है।",

@@ -28,4 +28,16 @@ test("422 clarification containing 'separate' is distinct from a real timed 429 
   assert.match(requestError("en",new AppError(422,"LOCAL_CLARIFY","Use a separate line.")),/clarification/);
   assert.match(requestError("en",new AppError(429,"RATE_LIMIT","",27)),/27 seconds/);
   assert.match(requestError("en",new AppError(503,"STORAGE_UNAVAILABLE","")),/Storage/);
+  assert.match(requestError("en",new AppError(403,"ORIGIN","")),/configured Khurak address/);
+});
+test("evening clock phrases resolve evening hours while rejecting morning/afternoon contradictions",()=>{
+  assert.deepEqual(extractLocal("Dolo one tablet in the evening at 7 pm").rows[0].occurrences,[{when:"clock",time:"19:00",amount:"1",unit:"tablet"}]);
+  assert.deepEqual(extractLocal("Zedara shaam 7 baje ek goli").rows[0].occurrences,[{when:"clock",time:"19:00",amount:"1",unit:"tablet"}]);
+  for(const bad of ["Dolo one tablet in the evening at 8 am","Dolo one tablet in the evening at 1 pm","Dolo one tablet in the evening at 08:00"])
+    assert.throws(()=>extractLocal(bad),/clarification/);
+});
+test("whitespace-only review reason does not satisfy correction confirmation",()=>{
+  const e=extractLocal("Pan 40 in the morning after food, no, before food.");
+  const r={rows:e.rows.map(row=>({...row,matched:true,reason:"   "})),pharmacistPhone:"",sharePhone:false};
+  assert.ok(issuesFor(e,r).some(issue=>/Record what you confirmed/.test(issue.message)));
 });

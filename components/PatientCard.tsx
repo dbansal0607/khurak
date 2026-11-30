@@ -14,14 +14,21 @@ import {
   Sunset,
 } from "lucide-react";
 import {
+  localizeCard,
   markers,
   shapeLabel,
   spokenLine,
   timingLabel,
   type Card,
 } from "@/lib/domain";
-import { ui } from "@/lib/ui-copy";
-import { languageOf, pick, type Language } from "@/lib/language";
+import { languageLabels, ui } from "@/lib/ui-copy";
+import {
+  htmlLanguage,
+  languageOf,
+  languages,
+  pick,
+  type Language,
+} from "@/lib/language";
 import {
   futureClocks,
   occurrenceId,
@@ -30,6 +37,7 @@ import {
 import { Listen } from "./Speech";
 import { ReminderPanel } from "./ReminderPanel";
 import { PackagePhoto } from "./PackagePhoto";
+import { ShapeGlyph } from "./PackageFormVisual";
 import { patientCopy } from "./patient-copy";
 import { useDoseJournal } from "./useDoseJournal";
 import styles from "./Wallet.module.css";
@@ -52,7 +60,6 @@ export function Marker({
   hindi?: boolean;
   language?: Language;
 }) {
-  const [, , glyph, color] = markers[number - 1];
   const shape = shapeLabel(number, language);
   return (
     <span
@@ -65,8 +72,8 @@ export function Marker({
         shape
       }
     >
-      <b style={{ color }} aria-hidden="true">
-        {glyph}
+      <b>
+        <ShapeGlyph number={number} size={22} />
       </b>
       <strong>{number}</strong>
       <span>{shape}</span>
@@ -96,10 +103,16 @@ export function PatientCard({
   trackingId?: string;
   cardToken?: string;
 }) {
-  const language = languageOf(card.locale);
+  const [language, setLanguage] = useState<Language>(() =>
+    languageOf(card.locale),
+  );
+  useEffect(() => {
+    setLanguage(languageOf(card.locale));
+  }, [card.locale]);
+  const activeCard = localizeCard(card, language);
   const t = ui(language);
   const state = useDoseJournal(
-    card,
+    activeCard,
     preview ? undefined : trackingId,
     language,
   );
@@ -114,18 +127,30 @@ export function PatientCard({
   const clocks =
     now === null
       ? []
-      : futureClocks(card, now).filter((d) => !journal?.taken(d.id));
-  const lines = card.medicines.flatMap((m) =>
+      : futureClocks(activeCard, now).filter((d) => !journal?.taken(d.id));
+  const lines = activeCard.medicines.flatMap((m) =>
     m.instructions.map((d) => spokenLine(m, d, language)),
   );
   const mode =
-    card.mode === "demo"
+    activeCard.mode === "demo"
       ? t("Demo mode")
-      : card.mode === "gemini"
+      : activeCard.mode === "gemini"
         ? "Gemini"
         : t("Local extraction");
   const thanks = t("Thank you for recording your dose.");
-  if (now !== null && now >= card.expiresAt) {
+  let trackableToday = 0;
+  let completedToday = 0;
+  if (date && now !== null && journal) {
+    for (const m of activeCard.medicines) {
+      if (!withinTrackingWindow(activeCard, m, now)) continue;
+      m.instructions.forEach((d, idx) => {
+        if (d.section === "prn") return;
+        trackableToday++;
+        if (journal.taken(occurrenceId(date, m.number, idx))) completedToday++;
+      });
+    }
+  }
+  if (now !== null && now >= activeCard.expiresAt) {
     return (
       <article className="patient-card">
         <h2>{t("This card has expired")}</h2>
@@ -135,23 +160,44 @@ export function PatientCard({
   }
   return (
     <article
-      lang={language === "hinglish" ? "hi-Latn" : language}
+      lang={htmlLanguage(language)}
       className={"patient-card " + styles.wallet + (preview ? " preview" : "")}
     >
       <div className={styles.intro}>
         <div>
           <span className={styles.provenance}>
-            {mode} · {t("English")}
+            {mode} · {languageLabels[language]}
           </span>
           <h2>{t("Your medicine card")}</h2>
         </div>
-        {!preview && lines.length > 0 && (
-          <Listen
-            language={language}
-            lines={lines}
-            label={t("Listen to all instructions")}
-          />
-        )}
+        <div className={styles.introActions}>
+          {!preview && (
+            <div
+              className={"segmented " + styles.langSwitch}
+              role="group"
+              aria-label={patientCopy(language, "trackerLanguage")}
+            >
+              {languages.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={language === code}
+                  className={language === code ? "selected" : ""}
+                  onClick={() => setLanguage(code)}
+                >
+                  {languageLabels[code]}
+                </button>
+              ))}
+            </div>
+          )}
+          {!preview && lines.length > 0 && (
+            <Listen
+              language={language}
+              lines={lines}
+              label={t("Listen to all instructions")}
+            />
+          )}
+        </div>
       </div>
       {date && (
         <p className={styles.today}>
@@ -163,11 +209,39 @@ export function PatientCard({
           })}
         </p>
       )}
+      {trackableToday > 0 && (
+        <div
+          className={styles.progressWrap}
+          aria-label={patientCopy(language, "todayProgress")}
+        >
+          <div className={styles.progressHead}>
+            <strong>{patientCopy(language, "todayProgress")}</strong>
+            <span>
+              {completedToday} / {trackableToday}{" "}
+              {patientCopy(language, "ofTaken")}
+            </span>
+          </div>
+          <div
+            className={styles.progressTrack}
+            role="progressbar"
+            aria-valuenow={completedToday}
+            aria-valuemin={0}
+            aria-valuemax={trackableToday}
+          >
+            <div
+              className={styles.progressFill}
+              style={{
+                width: `${Math.round((completedToday / trackableToday) * 100)}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
       {state.alerts.length > 0 && (
         <aside className={styles.alert} role="status">
           <Bell aria-hidden="true" /> <strong>{t("Dose reminder")}</strong>
           {state.alerts.map((r) => {
-            const m = card.medicines.find((v) => v.number === r.number)!;
+            const m = activeCard.medicines.find((v) => v.number === r.number)!;
             return (
               <div key={r.id}>
                 <p>
@@ -215,10 +289,13 @@ export function PatientCard({
           </button>
         </aside>
       )}
-      {card.medicines.map((m) => {
+      {activeCard.medicines.map((m) => {
         const next = clocks.find((c) => c.number === m.number);
         const trackToday =
-          date && now !== null && journal && withinTrackingWindow(card, m, now);
+          date &&
+          now !== null &&
+          journal &&
+          withinTrackingWindow(activeCard, m, now);
         return (
           <section
             key={m.number}
@@ -300,6 +377,11 @@ export function PatientCard({
                       ? d.quantity
                       : d.text) || t("Directions need review.")}
                   </p>
+                  {d.reminderTime && d.section !== "prn" && (
+                    <p className={styles.privacy}>
+                      {t("Dose reminder")} · {d.reminderTime + t("")}
+                    </p>
+                  )}
                   {!preview && (
                     <Listen
                       lines={[spokenLine(m, d, language)]}
@@ -398,10 +480,10 @@ export function PatientCard({
           </section>
         );
       })}
-      {journal && card.createdAt && now !== null && (
+      {journal && activeCard.createdAt && now !== null && (
         <>
           <ReminderPanel
-            card={card}
+            card={activeCard}
             state={state}
             language={language}
             clocks={clocks}
@@ -418,8 +500,8 @@ export function PatientCard({
           </p>
         </>
       )}
-      {card.pharmacistPhone && (
-        <a className="primary" href={"tel:" + card.pharmacistPhone}>
+      {activeCard.pharmacistPhone && (
+        <a className="primary" href={"tel:" + activeCard.pharmacistPhone}>
           <Phone size={21} aria-hidden="true" />
           {t("Call the pharmacist")}
         </a>

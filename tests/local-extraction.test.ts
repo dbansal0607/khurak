@@ -79,3 +79,92 @@ test("contradictory clock qualifiers and additional instructions in an identity 
   assert.equal(extraction.evidence[0].identityConflict,true);
   assert.ok(issuesFor(extraction,{rows:extraction.rows,pharmacistPhone:"",sharePhone:false}).some(i=>i.message.includes("identity conflict")));
 });
+test("bulleted lines, product suffixes before plural units, bare dose counts and PRN symptoms reach CHECK", () => {
+  const input = [
+    "- Dolo 650 tablets whenever fever",
+    "- Pantoc 40 1 in the morning before food",
+    "- Telma 40 1 tablet after food",
+  ].join("\n");
+  const result = extractLocal(input, "en");
+  assert.deepEqual(result.rows.map((r) => r.name), ["Dolo 650", "Pantoc 40", "Telma 40"]);
+  assert.deepEqual(result.rows[0].occurrences, [{ when: "prn", time: "", amount: "", unit: "tablet" }]);
+  assert.equal(result.rows[0].condition, "fever");
+  assert.deepEqual(result.rows[1].occurrences, [{ when: "morning", time: "", amount: "1", unit: "" }]);
+  assert.equal(result.rows[1].food, "before_food");
+  assert.deepEqual(result.rows[2].occurrences, [{ when: "", time: "", amount: "1", unit: "tablet" }]);
+  assert.equal(result.rows[2].food, "after_food");
+
+  const multi = extractLocal("1. Augmentin 625 Duo 1 tab BD after food for 5 days\n2) montair lc 1 tab HS");
+  assert.deepEqual(multi.rows.map((r) => r.name), ["Augmentin 625 Duo", "montair lc"]);
+  assert.equal(multi.rows[0].occurrences.length, 2);
+  assert.equal(multi.rows[0].days, "5");
+  assert.equal(multi.rows[1].occurrences[0].when, "night");
+
+  const screenshot2 = extractLocal([
+    "- Dolo 650 whenever there is fever after food.",
+    "- Pantoc 40 1 tablet before food in the morning.",
+    "- Telma 40 1 tablet after food in the evening.",
+  ].join("\n"), "en");
+  assert.deepEqual(screenshot2.rows.map((r) => r.name), ["Dolo 650", "Pantoc 40", "Telma 40"]);
+  assert.equal(screenshot2.rows[0].condition, "fever");
+  assert.equal(screenshot2.rows[0].food, "after_food");
+  assert.equal(screenshot2.rows[1].occurrences[0].when, "morning");
+  assert.equal(screenshot2.rows[2].occurrences[0].when, "evening");
+
+  const natural = extractLocal("Tab. Azithromycin 500mg 1 once daily before breakfast for 1 week for throat infection\nSyp. Benadryl 10 ml at bedtime");
+  assert.equal(natural.rows[0].name, "Azithromycin");
+  assert.equal(natural.rows[0].strength, "500mg");
+  assert.equal(natural.rows[0].days, "7");
+  assert.equal(natural.rows[0].food, "before_food");
+  assert.equal(natural.rows[0].occurrences[0].unit, "tablet");
+  assert.equal(natural.rows[0].occurrences[0].amount, "1");
+  assert.match(natural.rows[0].notes, /throat infection/i);
+  assert.equal(natural.rows[1].name, "Benadryl");
+  assert.equal(natural.rows[1].occurrences[0].unit, "ml");
+});
+
+test("voice transcripts with irregular punctuation, inline points, colons, dashes and 1-0-1 regimens extract cleanly", () => {
+  const voice1 = extractLocal(
+    "First, Dolo 650: 1 tablet, whenever fever, after food... Second, Pantoc (40 mg) — 1 tablet before breakfast! Third, Crocin 1-0-1 tablets; also 1 tablet Telma 40 at night.",
+    "en",
+  );
+  assert.deepEqual(
+    voice1.rows.map((r) => r.name),
+    ["Dolo 650", "Pantoc", "Crocin", "Telma 40"],
+  );
+  assert.equal(voice1.rows[0].condition, "fever");
+  assert.equal(voice1.rows[0].food, "after_food");
+  assert.equal(voice1.rows[1].strength, "40 mg");
+  assert.equal(voice1.rows[1].food, "before_food");
+  assert.equal(voice1.rows[1].occurrences[0].when, "morning");
+  assert.deepEqual(voice1.rows[2].occurrences, [
+    { when: "morning", time: "", amount: "1", unit: "tablet" },
+    { when: "night", time: "", amount: "1", unit: "tablet" },
+  ]);
+  assert.deepEqual(voice1.rows[3].occurrences, [
+    { when: "night", time: "", amount: "1", unit: "tablet" },
+  ]);
+
+  const points = extractLocal(
+    "Point 1: Dolo 650, morning & night... Point 2) Pantoc 40 - before lunch - 5 days (3) Syp. Relief: 5 ml in the night",
+    "en",
+  );
+  assert.deepEqual(
+    points.rows.map((r) => r.name),
+    ["Dolo 650", "Pantoc 40", "Relief"],
+  );
+  assert.equal(points.rows[0].occurrences.length, 2);
+  assert.equal(points.rows[1].days, "5");
+  assert.equal(points.rows[1].food, "before_food");
+  assert.equal(points.rows[2].occurrences[0].unit, "ml");
+
+  const spaced = extractLocal("Tab. Dolo 650 - 1 morning, 1 night. Cap. Pantoc 40: 1 twice", "en");
+  assert.deepEqual(spaced.rows[0].occurrences, [
+    { when: "morning", time: "", amount: "1", unit: "tablet" },
+    { when: "night", time: "", amount: "1", unit: "tablet" },
+  ]);
+  assert.deepEqual(spaced.rows[1].occurrences, [
+    { when: "", time: "", amount: "1", unit: "capsule" },
+    { when: "", time: "", amount: "1", unit: "capsule" },
+  ]);
+});

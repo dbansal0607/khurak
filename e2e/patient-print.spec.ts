@@ -87,7 +87,7 @@ test("tracker reuses the published course date and keeps medicines of unspecifie
   await page.addInitScript(()=>{window.print=()=>{};});
   await page.goto("/bhejo/"+d.id);
   await expect(page.getByLabel("Course start date")).toHaveValue("2027-01-29");
-  await expect(page.getByLabel("Course start date")).toHaveAttribute("readonly","");
+  await expect(page.getByLabel("Course start date")).not.toHaveAttribute("readonly","");
   await page.getByRole("button",{name:"Print activity tracker"}).click();
   const tracker=page.locator('[data-print-surface="tracker"]');
   await expect(tracker.locator('td[data-active="true"]')).toHaveCount(5);

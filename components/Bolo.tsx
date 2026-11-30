@@ -5,10 +5,9 @@ import {
   AudioLines,
   SlidersHorizontal,
   Sparkles,
-  ChevronDown,
   BookOpen,
   Globe2,
-  Contact,
+  Phone,
   FileText,
   X,
   Mic,
@@ -42,13 +41,11 @@ export function Bolo({
   const router = useRouter();
   const contacts = useContacts();
   const textField = useRef<HTMLTextAreaElement>(null);
+  const patientField = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const resumeContacts = initial?.id === contacts.draftId;
+  const savedContacts = initial?.id ? contacts.forDraft(initial.id) : null;
   const [patient, setPatient] = useState(
-    resumeContacts ? contacts.patient : "",
-  );
-  const [pharmacist, setPharmacist] = useState(
-    resumeContacts ? contacts.pharmacist : "",
+    savedContacts ? savedContacts.patient : contacts.patient || "",
   );
   const [language, setLanguage] = useState<Language>(
     languageOf(initial?.interfaceLanguage ?? initial?.language),
@@ -139,14 +136,14 @@ export function Bolo({
       textField.current?.focus();
       return;
     }
-    const patientNumber = patient.trim() ? normalizePhone(patient) : "";
-    const pharmacyNumber = pharmacist.trim() ? normalizePhone(pharmacist) : "";
-    if (patientNumber === null || pharmacyNumber === null) {
+    const patientNumber = patient.trim() ? normalizePhone(patient) : null;
+    if (!patientNumber) {
       setError(
         t(
-          "Enter a valid phone number with its country code, for example +91 followed by ten digits.",
+          "Enter the patient's mobile number with country code (for example +919876543210 or 10 digits).",
         ),
       );
+      patientField.current?.focus();
       return;
     }
     inFlight.current = true;
@@ -176,7 +173,7 @@ export function Bolo({
           speechLanguage,
         });
       setDraft(d);
-      contacts.remember(d.id, patientNumber, pharmacyNumber);
+      contacts.remember(d.id, patientNumber, "");
       await draftRequest("/" + d.id + "/extract", "POST", {
         revision: d.revision,
         mode,
@@ -265,6 +262,30 @@ export function Bolo({
                 "Focus the field, hold your Flow shortcut and speak. Release to insert your words. The browser mic uses a separate speech service.",
               )}
             </div>
+          </div>
+          <div className="patient-phone-box">
+            <label htmlFor="patient-phone">
+              <Phone size={15} aria-hidden="true" />
+              {t("Patient phone number")} <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id="patient-phone"
+              ref={patientField}
+              type="tel"
+              required
+              disabled={busy}
+              placeholder="+91 98765 43210"
+              value={patient}
+              onChange={(e) => {
+                setPatient(e.target.value);
+                setError("");
+              }}
+            />
+            <small>
+              {t(
+                "Required — the patient will receive the medicine card on this number.",
+              )}
+            </small>
           </div>
           <div className="form-bottom">
             <span className="quiet">
@@ -389,31 +410,6 @@ export function Bolo({
                     : t("Sends the fictional transcript to Gemini.")}
             </small>
           </fieldset>
-          <details className="contacts">
-            <summary>
-              <Contact size={17} />
-              {t("Optional contacts")}
-              <ChevronDown size={15} />
-            </summary>
-            <label>
-              {t("Patient WhatsApp")}
-              <input
-                type="tel"
-                placeholder="+91…"
-                value={patient}
-                onChange={(e) => setPatient(e.target.value)}
-              />
-            </label>
-            <label>
-              {t("Pharmacist phone")}
-              <input
-                type="tel"
-                placeholder="+91…"
-                value={pharmacist}
-                onChange={(e) => setPharmacist(e.target.value)}
-              />
-            </label>
-          </details>
           <div className="settings-note">
             <Info size={15} />
             <span>{t("Drafts and shared cards each last seven days.")}</span>

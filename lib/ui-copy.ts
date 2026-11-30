@@ -225,6 +225,11 @@ const apiErrors: Record<string, [string, string, string]> = {
     "कोई उदाहरण या स्थानीय नियम चुनें।",
     "Sample ya local rules chunein.",
   ],
+  ORIGIN: [
+    "Requests must open from the configured Khurak address. Reload from the canonical app URL and retry.",
+    "अनुरोध कॉन्फ़िगर किए गए ख़ुराक पते से ही होना चाहिए। सही ऐप URL से फिर खोलें।",
+    "Request configured Khurak URL se hi honi chahiye. Sahi app address se phir kholein.",
+  ],
   UNAVAILABLE: [
     "This draft is unavailable or expired.",
     "ड्राफ़्ट उपलब्ध नहीं है या समय समाप्त हो गया।",

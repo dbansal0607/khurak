@@ -98,6 +98,30 @@ test("seven-day lifetimes, owner isolation, versioned verification, idempotent p
   assert.equal(approved.cardToken,repeated.cardToken);
   assert.equal((await store.getCard(approved.cardToken!))?.courseStart,"2026-12-01");
   await assert.rejects(store.confirmReview(approved,owner,batch.revision,{...signed,courseStart:"2026-12-02"}));
+  await assert.rejects(
+    store.saveHandoff(approved, owner, approved.revision, {
+      courseStart: "2026-12-05",
+      pharmacistPhone: "invalid",
+      sharePhone: true,
+    }),
+    /pharmacist phone/i,
+  );
+  const updated = await store.saveHandoff(approved, owner, approved.revision, {
+    courseStart: "2026-12-10",
+    pharmacistPhone: "9876543210",
+    sharePhone: true,
+  });
+  assert.equal(updated.card.courseStart, "2026-12-10");
+  assert.equal(updated.card.pharmacistPhone, "+919876543210");
+  assert.equal((await store.getCard(approved.cardToken!))?.courseStart, "2026-12-10");
+  assert.equal((await store.getCard(approved.cardToken!))?.pharmacistPhone, "+919876543210");
+  const cleared = await store.saveHandoff(updated.draft, owner, updated.draft.revision, {
+    courseStart: undefined,
+    pharmacistPhone: "",
+    sharePhone: false,
+  });
+  assert.equal(cleared.card.courseStart, undefined);
+  assert.equal(cleared.card.pharmacistPhone, "");
   second.close();
   clock.mock.mockImplementation(() => start + WEEK);
   await assert.rejects(store.getDraft(d.id, owner), /expired/);

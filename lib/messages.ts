@@ -392,6 +392,28 @@ export const messages = {
     "Patient ke card ki bhasha",
   ],
   "Patient instructions": ["मरीज़ के लिए निर्देश", "Patient ke liye nirdesh"],
+  "Patient phone number": ["मरीज़ का फ़ोन नंबर", "Patient ka phone number"],
+  "Required — the patient will receive the medicine card on this number.": [
+    "ज़रूरी — मरीज़ को दवा कार्ड इसी नंबर पर मिलेगा।",
+    "Zaroori — patient ko dawai card isi number par milega.",
+  ],
+  "Enter the patient's mobile number with country code (for example +919876543210 or 10 digits).": [
+    "मरीज़ का सही मोबाइल नंबर दर्ज करें (जैसे 10 अंक या +919876543210)।",
+    "Patient ka sahi mobile number darj karein (jaise 10 ank ya +919876543210).",
+  ],
+  "Enter a valid patient mobile number to share.": [
+    "कार्ड साझा करने के लिए मरीज़ का सही मोबाइल नंबर लिखें।",
+    "Card share karne ke liye patient ka sahi mobile number likhein.",
+  ],
+  "Save course & contact": [
+    "शुरुआत की तारीख और फ़ोन सहेजें",
+    "Course date aur contact save karein",
+  ],
+  "Saving…": ["सहेज रहे हैं…", "Save ho raha hai…"],
+  "Course date and pharmacist contact updated on the patient card.": [
+    "शुरुआत की तारीख और फ़ार्मासिस्ट नंबर कार्ड पर अपडेट हो गया।",
+    "Course date aur pharmacist number card par update ho gaya.",
+  ],
   "Patient preview and read-back": [
     "मरीज़ का कार्ड देखें और सुनें",
     "Patient ka card dekhein aur sunein",

@@ -22,6 +22,9 @@ test("three languages, optional provider and editable custom transcript with blo
     .getByLabel("Medicine instructions")
     .fill("Telma one tablet at night, skip every other day.");
   await page.getByRole("button", { name: "Build card" }).click();
+  await expect(page.locator("main [role=alert]")).toContainText(/mobile number/i);
+  await page.getByLabel(/Patient phone number/).fill("+919876543210");
+  await page.getByRole("button", { name: "Build card" }).click();
   await expect(page.locator("main [role=alert]")).toBeVisible();
   await expect(page.getByLabel("Medicine instructions")).toHaveValue(
     /skip every other day/,
@@ -54,6 +57,7 @@ test("published Hindi wallet matches its label, supports completion, opt-in remi
   await home(page, "hi");
   await page.getByRole("button", { name: "उदाहरण चुनें" }).click();
   await page.getByRole("button", { name: /तय समय और अलग-अलग खुराकें/ }).click();
+  await page.getByLabel(/मरीज़ का फ़ोन नंबर/).fill("+919876543210");
   await page.getByRole("button", { name: "कार्ड बनाएँ" }).click();
   await expect(page.getByLabel("स्थानीय समय")).toHaveCount(0);
   await page.getByRole("button", { name: /दवा बदलें 1/ }).click();
@@ -204,6 +208,7 @@ test("Hinglish free-form handoff and mobile microphone fallback", async ({
     path: info.outputPath("home-mobile.png"),
     fullPage: true,
   });
+  await page.getByLabel(/Patient ka phone number/).fill("9876543210");
   await page.getByRole("button", { name: "Card banaayein" }).click();
   await expect(
     page.getByRole("button", { name: /Dawai badlein 1/ }),
@@ -307,6 +312,7 @@ test("reported Local rules sentence reaches CHECK with the literal unknown packa
   await page
     .getByLabel("Medicine instructions")
     .fill("Dolo 650 in the morning and Pentos X 45 in the evening");
+  await page.getByLabel(/Patient phone number/).fill("+919876543210");
   const response = page.waitForResponse((r) => r.url().endsWith("/extract"));
   await page.getByRole("button", { name: "Build card" }).click();
   expect((await response).status()).toBe(200);
@@ -349,6 +355,7 @@ test("three unflagged medicines need one CHECK action and retain independent lan
     page.getByRole("combobox", { name: "Dictation language", exact: true }),
   ).toHaveValue("hi");
   await page.getByLabel("Medicine instructions").fill(source);
+  await page.getByLabel(/Patient phone number/).fill("+919876543210");
   await page.getByRole("button", { name: "Build card" }).click();
   await expect(page.getByRole("button", { name: /Edit medicine/ })).toHaveCount(
     3,
@@ -460,4 +467,114 @@ test("denied notifications leave the live timeline usable through snooze, acknow
   ).toBeVisible();
   await page.getByRole("button", { name: "Mark dose taken" }).click();
   await expect(page.getByLabel("I took this dose")).toBeChecked();
+});
+
+test("optional named-period reminder time in CHECK enables patient card reminders", async ({
+  page,
+}) => {
+  await home(page, "en");
+  await page.getByLabel("Medicine instructions").fill("Dolo one tablet in the morning");
+  await page.getByLabel(/Patient phone number/).fill("+919876543210");
+  await page.getByRole("button", { name: "Build card" }).click();
+  await expect(page).toHaveURL(/\/check\//);
+  await page.getByRole("button", { name: /Edit medicine 1/ }).click();
+  await page.getByLabel("Optional reminder time").fill("08:00");
+  await page.getByRole("button", { name: "Confirm reviewed" }).click();
+  await expect(page).toHaveURL(/\/bhejo\//);
+  const url = await page.locator("input[readonly]").inputValue();
+  await page.goto(url);
+  await expect(page.getByText("Dose reminder · 08:00")).toBeVisible();
+  await page.getByLabel("Enable in-app reminders").check();
+  await expect(page.getByRole("heading", { name: "Upcoming reminders" })).toBeVisible();
+});
+
+test("natural bulleted local-rules prescription resolves via pre-options and renders strip visuals and multi-language card/tracker", async ({
+  page,
+}) => {
+  await page.route("**/api/package-photos", async (route) => {
+    const req = route.request();
+    if (req.method() === "POST" && req.postData()?.includes('"lookup"')) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ candidates: [] }) });
+      return;
+    }
+    await route.continue();
+  });
+
+  await home(page, "en");
+  await page.getByRole("button", { name: "Local rules" }).click();
+  await page
+    .getByLabel("Medicine instructions")
+    .fill(
+      "First, Dolo 650: whenever there is fever, after food... Point 2) Pantoc 40 - 1 tablet before food in the morning; Point 3: Telma 40 — 1 tablet after food in the evening. (4) Syp. Relief: 5 ml at night",
+    );
+  await page.getByLabel(/Patient phone number/).fill("9876543210");
+  await page.getByRole("button", { name: "Build card" }).click();
+  await expect(page).toHaveURL(/\/check\//);
+  await expect(page.getByText("Course start and tracking")).toHaveCount(0);
+  await expect(page.getByText("Pharmacist contact")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Edit medicine/ })).toHaveCount(4);
+  await expect(page.getByText(/✓ Shape verified/)).toHaveCount(4);
+  await expect(page.getByRole("img", { name: "Tablet blister strip · Dolo 650" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Syrup bottle · Relief" })).toBeVisible();
+
+  await page.getByRole("button", { name: "1 tablet", exact: true }).click();
+  await page.getByRole("button", { name: "At most twice a day", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmed dose and timing", exact: true }).click();
+
+  await page.getByRole("button", { name: /Edit medicine 2/ }).click();
+  await page.getByText("Edit schedule and other fields").click();
+  await page.getByRole("button", { name: "5 days", exact: true }).click();
+  await page.getByRole("button", { name: "✓ Pantoc 40", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmed dose and timing", exact: true }).click();
+
+  await page.getByRole("button", { name: /Edit medicine 4/ }).click();
+  await page.getByRole("button", { name: "✓ Relief", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmed dose and timing", exact: true }).click();
+
+  await page.getByRole("button", { name: "Confirm reviewed" }).click();
+  await expect(page).toHaveURL(/\/bhejo\//);
+
+  await expect(page.getByLabel(/Patient phone number/)).toHaveValue("+919876543210");
+  await expect(page.getByText("(optional)")).toHaveCount(0);
+
+  await page.getByRole("combobox", { name: "Card & tracker language" }).selectOption("hi");
+  await expect(page.locator("[data-print-surface='labels']").getByText("गोला")).toBeVisible();
+  await page.getByRole("button", { name: "Activity tracker preview" }).click();
+  const tracker = page.locator("[data-print-surface='tracker']");
+  await expect(tracker).toBeVisible();
+  await expect(tracker.getByText("गोला")).toBeVisible();
+  await expect(tracker.getByText(/टैबलेट की पट्टी/)).toBeVisible();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+
+  await expect(tracker.getByText(/चिह्नित खुराकें: 0 \/ 5/)).toBeVisible();
+  await tracker.getByRole("checkbox").first().click();
+  await expect(tracker.getByText(/चिह्नित खुराकें: 1 \/ 5/)).toBeVisible();
+
+  await page.getByLabel("Callback number").fill("+919811122233");
+  await page.getByLabel("Show this number on the patient card.").check();
+  await page.getByRole("button", { name: "Save course & contact" }).click();
+  await expect(page.getByText("Course date and pharmacist contact updated on the patient card.")).toBeVisible();
+
+  const url = await page.locator("input[readonly]").inputValue();
+  await page.goto(url);
+
+  await expect(page.getByRole("link", { name: /Call the pharmacist/ })).toHaveAttribute("href", "tel:+919811122233");
+  await expect(page.getByText("0 / 3 doses recorded")).toBeVisible();
+  await page.getByRole("img", { name: "Tablet blister strip · Dolo 650" }).waitFor();
+  await page.getByRole("img", { name: "Syrup bottle · Relief" }).waitFor();
+
+  await page.locator('input[type="checkbox"]').first().check();
+  await expect(page.getByText("1 / 3 doses recorded")).toBeVisible();
+
+  const langGroup = page.getByRole("group", {
+    name: /Card & tracker language|कार्ड और रिकॉर्ड की भाषा|Card aur record ki bhasha/,
+  });
+  await langGroup.getByRole("button", { name: "हिन्दी" }).click();
+  await expect(page.getByText("1 / 3 खुराक दर्ज")).toBeVisible();
+  await expect(page.getByRole("img", { name: "टैबलेट की पट्टी · Dolo 650" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "सिरप की बोतल · Relief" })).toBeVisible();
+
+  await langGroup.getByRole("button", { name: "Hinglish" }).click();
+  await expect(page.getByText("1 / 3 khurak darj")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Tablet ki patti · Dolo 650" })).toBeVisible();
 });

@@ -72,6 +72,7 @@ test("the microphone commits final segments once, respects its selected language
   await expect(page.getByLabel("Medicine instructions")).toHaveValue(
     "Dolo 650 in the morning and Pentos X 45 in the evening.",
   );
+  await page.getByLabel(/Patient phone number/).fill("+919876543210");
   await page.getByRole("button", { name: "Build card" }).click();
   await expect(page).toHaveURL(/\/check\//);
   await expect(page.getByRole("heading", { name: /Dolo 650/ })).toBeVisible();

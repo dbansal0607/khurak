@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { reviewSchema, WEEK } from "@/lib/domain";
+import { isCourseDate } from "@/lib/course-calendar";
 import { AppError } from "@/lib/errors";
 import { extractDemo, extractGemini, liveStatus } from "@/lib/extraction";
 import { appOrigin, OWNER_COOKIE } from "@/lib/config";
@@ -117,6 +118,26 @@ async function route(req: NextRequest, ctx: Context) {
       return reply(
         await store.publish(id, owner, input.revision),
         draft.state === "PUBLISHED" ? 200 : 201,
+      );
+    }
+    if (action === "handoff") {
+      const input = z
+        .strictObject({
+          revision: rev,
+          courseStart: z
+            .string()
+            .refine((v) => v === "" || isCourseDate(v))
+            .optional(),
+          pharmacistPhone: z.string().max(32),
+          sharePhone: z.boolean(),
+        })
+        .parse(body);
+      return reply(
+        await store.saveHandoff(draft, owner, input.revision, {
+          courseStart: input.courseStart || undefined,
+          pharmacistPhone: input.pharmacistPhone,
+          sharePhone: input.sharePhone,
+        }),
       );
     }
     throw invalid();

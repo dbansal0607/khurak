@@ -92,6 +92,7 @@ test("CHECK suggests a licensed exact package automatically and publishes only t
   await page
     .getByLabel("Medicine instructions")
     .fill("Favipill 800 mg one tablet in the morning");
+  await page.getByLabel(/Patient phone number/).fill("+919876543210");
   await page.getByRole("button", { name: "Build card" }).click();
   await expect(
     page.getByRole("button", { name: "Confirm reviewed" }),

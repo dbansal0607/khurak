@@ -2,12 +2,78 @@
   color: #173b31;
   min-width: 0;
 }
+.controls {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #c2d3c6;
+  border-radius: 12px;
+  background: #f4f8f3;
+}
+.controlTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.progressStat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.88rem;
+}
+.progressBar {
+  width: 110px;
+  height: 8px;
+  border-radius: 999px;
+  background: #dce8de;
+  overflow: hidden;
+}
+.progressFill {
+  height: 100%;
+  background: #0d5c4d;
+  border-radius: 999px;
+  transition: width 180ms ease;
+}
+.controlActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pillRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.pill {
+  padding: 5px 10px;
+  min-height: 32px;
+  border-radius: 999px;
+  border: 1px solid #b5c7ba;
+  background: #fffefa;
+  color: #1d4a3f;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.pill[aria-pressed="true"],
+.pill.activePill {
+  background: #0d5c4d;
+  border-color: #0d5c4d;
+  color: #fffef8;
+}
 .week {
   border: 1px solid #bdcbbf;
   border-radius: 12px;
   background: #fff;
   padding: clamp(12px, 2vw, 24px);
   line-height: 1.4;
+}
+.week[data-screen-hidden="true"] {
+  display: none;
 }
 .week + .week { margin-top: 20px; }
 .head, .range {
@@ -25,34 +91,89 @@
 .range { align-items: baseline; margin: 16px 0 4px; }
 .range h3, .additional h3 { margin: 0; font-size: 1.07rem; }
 .range small, .paper { font-size: .93rem; }
-.paper { margin: 4px 0 12px; color: #335044; }
+.paper { margin: 4px 0 6px; color: #335044; }
+.legend { margin: 0 0 12px; font-size: 0.8rem; color: #486357; }
 .scroll { width: 100%; overflow-x: auto; }
 .planner table { width: 100%; min-width: 30rem; table-layout: fixed; border-collapse: collapse; font-size: .98rem; }
 .medicineColumn { width: 37%; }
 .planner th, .planner td { border: 1px solid #63726a; padding: 7px 4px; vertical-align: middle; text-align: center; overflow-wrap: anywhere; }
 .planner thead th { background: #e9efea; font-weight: 700; }
+.planner thead th[data-today="true"] { background: #d6ebe0; color: #0e4a3d; box-shadow: inset 0 -2px 0 #0d5c4d; }
+.planner td[data-today="true"][data-active="true"] { background: #f0f8f3; }
 .planner th:first-child { text-align: start; padding-inline: 9px; }
+.planner tbody th:first-child { border-inline-start: 4px solid var(--row-accent, #173b31); }
 .planner th small { display: block; font-weight: 400; font-size: .88em; }
+.planner tbody tr[data-screen-dim="true"] { opacity: 0.34; }
 .identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 7px; }
 .week :global(.marker) { display: inline-flex; align-items: center; gap: .25em; font-size: .78em; background: none; padding: .1em .38em; border: 1px solid currentColor; }
-.slot { display: block; margin-top: 3px; font-weight: 600; }
-.paperBox { display: inline-block; vertical-align: middle; width: 1.15rem; height: 1.15rem; border: 1.5px solid currentColor; border-radius: 2px; }
-.planner td[data-active="false"] { color: #59605d; }
+.slot { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 3px; font-weight: 600; }
+.meta { display: block; margin-top: 2px; color: #365247; font-size: 0.8rem; }
+.planner tbody tr:nth-child(even) th,
+.planner tbody tr:nth-child(even) td[data-active="true"] { background: #f8fbf8; }
+.boxButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.paperBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1.7px solid currentColor;
+  border-radius: 3px;
+  background: #fff;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.paperBox[data-checked="true"] {
+  background: #0d5c4d;
+  border-color: #0d5c4d;
+  color: #fff;
+}
+.planner td[data-active="false"] { color: #59605d; background: #f5f6f3; }
 .additional { margin-top: 15px; }
 .additional p { margin: 4px 0; }
 .direction { padding: 6px 0; border-bottom: 1px solid #a9b5b0; }
 .direction > strong { margin-inline-start: .5em; }
+.weekFoot {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed #a9b9ae;
+  font-size: 0.85rem;
+}
+.notesLine {
+  color: #455b50;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #bdcbc1;
+}
+.phoneFoot { display: flex; align-items: center; gap: 6px; font-weight: 650; }
 @media print {
+  .controls { display: none !important; }
+  .week[data-screen-hidden="true"] { display: block !important; }
+  .planner tbody tr[data-screen-dim="true"] { opacity: 1 !important; }
   .planner { color: #000; }
   .week { padding: 0; border: 0; border-radius: 0; }
   .week + .week { break-before: page; margin: 0; }
-  .week :global(.marker), .week :global(.marker b), .paper, .planner td[data-active="false"] { color: #000 !important; background: white !important; }
+  .week :global(.marker), .week :global(.marker b), .paper, .legend, .planner td[data-active="false"], .planner thead th[data-today="true"] { color: #000 !important; background: white !important; box-shadow: none !important; }
+  .planner tbody th:first-child { border-inline-start: 2pt solid black; }
   .planner table { font-size: 11pt; min-width: 0; }
   .planner td, .planner th { border: 1pt solid black; padding: 2mm 1mm; }
   .planner td { height: 13mm; }
-  .paperBox { width: 5mm; height: 5mm; }
+  .boxButton { width: auto; height: auto; }
+  .paperBox { width: 5mm; height: 5mm; background: white !important; color: #000 !important; border-color: #000 !important; }
   .planner thead { display: table-header-group; }
   .scroll { overflow: visible; }
-  .planner tr, .direction, .additional p { break-inside: avoid; }
-  .head, .range, .paper, .additional h3 { break-after: avoid; }
+  .planner tr, .direction, .additional p, .weekFoot { break-inside: avoid; }
+  .head, .range, .paper, .legend, .additional h3 { break-after: avoid; }
 }

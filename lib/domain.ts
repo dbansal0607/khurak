@@ -1,6 +1,7 @@
 import {isCourseDate} from "./course-calendar";
 import { z } from "zod";
 import { pick, type Language } from "./language";
+import { packageIdentity } from "./package-identity";
 import { normalizePhone } from "./sharing";
 
 export const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -108,6 +109,10 @@ export type PatientItem = {
   time: string;
   text: string;
   quantity?: string;
+  amount?: string;
+  unit?: Occurrence["unit"];
+  condition?: string;
+  limit?: string;
 };
 export type PatientMedicine = {
   number: number;
@@ -122,6 +127,8 @@ export type PatientMedicine = {
     license?: string;
     licenseUrl?: string;
   };
+  food?: Medicine["food"];
+  formulation?: string;
   foodLabel?: string;
   notes?: string;
   days?: string;
@@ -235,7 +242,7 @@ export function issuesFor(extracted: Extraction, review: Review): Issue[] {
       (clinicalFields(row) !== clinicalFields(extracted.rows[i]) ||
         evidence.warnings.length ||
         evidence.corrections.length) &&
-      !row.reason
+      !row.reason.trim()
     ) {
       flag("Record what you confirmed or corrected against the source.");
     }
@@ -272,32 +279,101 @@ export function timingLabel(section: Section, language: Language) {
   };
   return pick(language, en[section], sectionTitles[section], roman[section]);
 }
+const romanUnits = {
+  tablet: "goli",
+  capsule: "capsule",
+  ml: "ml",
+  drop: "boond",
+};
+const englishFoods = {
+  "": "",
+  empty_stomach: "On an empty stomach",
+  before_food: "Before food",
+  with_food: "With food",
+  after_food: "After food",
+};
+const romanFoods = {
+  "": "",
+  empty_stomach: "Khaali pet",
+  before_food: "Khaane se pehle",
+  with_food: "Khaane ke saath",
+  after_food: "Khaane ke baad",
+};
+export function formatQuantity(
+  amount: string,
+  unit: Occurrence["unit"],
+  language: Language,
+) {
+  if (!amount || !unit) return "";
+  return (
+    amount +
+    " " +
+    pick(
+      language,
+      unit === "ml" || amount === "1" || amount.includes("/")
+        ? unit
+        : unit + "s",
+      hindiUnits[unit],
+      romanUnits[unit],
+    )
+  );
+}
+export function foodText(food: Medicine["food"], language: Language) {
+  return pick(
+    language,
+    englishFoods[food],
+    hindiFoods[food],
+    romanFoods[food],
+  );
+}
+export function localizeCard(card: Card, language: Language): Card {
+  if (card.locale === language) return card;
+  return {
+    ...card,
+    locale: language,
+    medicines: card.medicines.map((m) => {
+      const foodLabel = m.food !== undefined ? foodText(m.food, language) : m.foodLabel;
+      return {
+        ...m,
+        ...(foodLabel !== undefined ? { foodLabel } : {}),
+        instructions: m.instructions.map((d) => {
+          const quantity =
+            d.amount && d.unit
+              ? formatQuantity(d.amount, d.unit, language)
+              : d.quantity;
+          if (!d.amount && !d.unit && m.food === undefined) {
+            return { ...d, ...(quantity !== undefined ? { quantity } : {}) };
+          }
+          const details = [
+            quantity,
+            foodLabel,
+            m.days
+              ? m.days +
+                " " +
+                pick(language, m.days === "1" ? "day" : "days", "दिन", "din")
+              : "",
+            d.section === "prn" ? d.condition : "",
+            d.section === "prn" ? d.limit : "",
+            m.notes,
+          ];
+          return {
+            ...d,
+            ...(quantity !== undefined ? { quantity } : {}),
+            text:
+              details.filter(Boolean).join(language === "hi" ? "। " : ". ") ||
+              d.text,
+          };
+        }),
+      };
+    }),
+  };
+}
 export function makeCard(
   review: Review,
   mode: Mode,
   expiresAt: number,
   language: Language = "hi",
 ): Card {
-  const romanUnits = {
-    tablet: "goli",
-    capsule: "capsule",
-    ml: "ml",
-    drop: "boond",
-  };
-  const englishFoods = {
-    "": "",
-    empty_stomach: "On an empty stomach",
-    before_food: "Before food",
-    with_food: "With food",
-    after_food: "After food",
-  };
-  const romanFoods = {
-    "": "",
-    empty_stomach: "Khaali pet",
-    before_food: "Khaane se pehle",
-    with_food: "Khaane ke saath",
-    after_food: "Khaane ke baad",
-  };
   return {
     ...(review.courseStart ? {courseStart:review.courseStart} : {}),
     projectionVersion: 2,
@@ -307,61 +383,48 @@ export function makeCard(
     pharmacistPhone: review.sharePhone
       ? normalizePhone(review.pharmacistPhone) || ""
       : "",
-    medicines: review.rows.map((r, i) => ({
-      number: i + 1,
-      name: r.name,
-      strength: r.strength,
-      days: r.days,
-      foodLabel: pick(
-        language,
-        englishFoods[r.food],
-        hindiFoods[r.food],
-        romanFoods[r.food],
-      ),
-      notes: r.notes,
-      instructions: r.occurrences
-        .filter((d) => d.when)
-        .map((d) => {
-          const section = d.when as Section;
-          const quantity =
-            d.amount && d.unit
-              ? d.amount +
-                " " +
-                pick(
-                  language,
-                  d.unit === "ml" || d.amount === "1" || d.amount.includes("/")
-                    ? d.unit
-                    : d.unit + "s",
-                  hindiUnits[d.unit],
-                  romanUnits[d.unit],
-                )
-              : "";
-          const details = [
-            quantity,
-            pick(
-              language,
-              englishFoods[r.food],
-              hindiFoods[r.food],
-              romanFoods[r.food],
-            ),
-            r.days
-              ? r.days +
-                " " +
-                pick(language, r.days === "1" ? "day" : "days", "दिन", "din")
-              : "",
-            section === "prn" ? r.condition : "",
-            section === "prn" ? r.limit : "",
-            r.notes,
-          ];
-          return {
-            section,
-            ...(d.reminderTime ? {reminderTime:d.reminderTime} : {}),
-            quantity,
-            time: section === "clock" ? d.time : "",
-            text: details.filter(Boolean).join(language === "hi" ? "। " : ". "),
-          };
-        }),
-    })),
+    medicines: review.rows.map((r, i) => {
+      const form = packageIdentity(r).formulation;
+      return {
+        number: i + 1,
+        name: r.name,
+        strength: r.strength,
+        days: r.days,
+        ...(r.food ? { food: r.food } : {}),
+        ...(form ? { formulation: form } : {}),
+        foodLabel: foodText(r.food, language),
+        notes: r.notes,
+        instructions: r.occurrences
+          .filter((d) => d.when)
+          .map((d) => {
+            const section = d.when as Section;
+            const quantity = formatQuantity(d.amount, d.unit, language);
+            const details = [
+              quantity,
+              foodText(r.food, language),
+              r.days
+                ? r.days +
+                  " " +
+                  pick(language, r.days === "1" ? "day" : "days", "दिन", "din")
+                : "",
+              section === "prn" ? r.condition : "",
+              section === "prn" ? r.limit : "",
+              r.notes,
+            ];
+            return {
+              section,
+              ...(d.reminderTime ? { reminderTime: d.reminderTime } : {}),
+              quantity,
+              ...(d.amount ? { amount: d.amount } : {}),
+              ...(d.unit ? { unit: d.unit } : {}),
+              ...(section === "prn" && r.condition ? { condition: r.condition } : {}),
+              ...(section === "prn" && r.limit ? { limit: r.limit } : {}),
+              time: section === "clock" ? d.time : "",
+              text: details.filter(Boolean).join(language === "hi" ? "। " : ". "),
+            };
+          }),
+      };
+    }),
   };
 }
 export function entriesFor(card: Card, section: Section) {

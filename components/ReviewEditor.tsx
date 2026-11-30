@@ -14,9 +14,11 @@ import {
 } from "lucide-react";
 import {
   blankOccurrence,
+  clockPattern,
   hasIdentityConflict,
   issuesFor,
   makeCard,
+  shapeLabel,
   units,
   type Draft,
   type Medicine,
@@ -31,20 +33,15 @@ import { Marker, PatientCard } from "./PatientCard";
 import { identityKey } from "@/lib/package-identity";
 import { ReviewPhoto } from "./ReviewPhoto";
 import { DictateButton } from "./Speech";
-import { useContacts } from "./ContactContext";
 import styles from "./ReviewEditor.module.css";
 
 export function ReviewEditor({ initial }: { initial: Draft }) {
-  const router = useRouter(),
-    contacts = useContacts();
+  const router = useRouter();
   const language = languageOf(initial.interfaceLanguage ?? initial.language),
     t = ui(language);
   const [draft, setDraft] = useState(initial);
   const [review, setReview] = useState<Review>(() => ({
     ...initial.review!,
-    pharmacistPhone:
-      initial.review!.pharmacistPhone ||
-      (contacts.draftId === initial.id ? contacts.pharmacist : ""),
   }));
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false),
@@ -57,10 +54,6 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
   const [expanded, setExpanded] = useState<string | null>(()=>issues.find(issue=>review.rows.some(row=>row.id===issue.id))?.id ?? null);
   const dirty = JSON.stringify(review) !== JSON.stringify(draft.review);
 
-  function change(next: Review) {
-    setReview(next);
-    setMessage("");
-  }
   function edit(index: number, patch: Partial<Medicine>, clinical = true) {
     setMessage("");
     setReview((previous) => ({
@@ -93,20 +86,33 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
     setBusy(true);
     setMessage("");
     try {
-      if(kind==="save"){
-        const saved=await draftRequest("/"+draft.id,"PATCH",{revision:draft.revision,review});
-        setDraft(saved); setReview(saved.review!);setMessage(t("Review saved."));
-      }else{
-        if(kind==="verify") await draftRequest("/"+draft.id+"/confirm","POST",{
-          revision:draft.revision,assertedDemoReview:true,
-          review:{...review,rows:review.rows.map(row=>({...row,matched:true}))}
+      if (kind === "save") {
+        const saved = await draftRequest("/" + draft.id, "PATCH", {
+          revision: draft.revision,
+          review,
         });
-        else await draftRequest("/"+draft.id+"/publish","POST",{revision:draft.revision});
-        router.push("/bhejo/"+draft.id);
+        setDraft(saved);
+        setReview(saved.review!);
+        setMessage(t("Review saved."));
+        setBusy(false);
+      } else {
+        if (kind === "verify")
+          await draftRequest("/" + draft.id + "/confirm", "POST", {
+            revision: draft.revision,
+            assertedDemoReview: true,
+            review: {
+              ...review,
+              rows: review.rows.map((row) => ({ ...row, matched: true })),
+            },
+          });
+        else
+          await draftRequest("/" + draft.id + "/publish", "POST", {
+            revision: draft.revision,
+          });
+        router.push("/bhejo/" + draft.id);
       }
     } catch (e) {
       setMessage(requestError(language, e));
-    } finally {
       setBusy(false);
     }
   }
@@ -156,13 +162,14 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
                 toggle={() => setExpanded(expanded === row.id ? null : row.id)}
                 blockers={issues.filter((issue) => issue.id === row.id).length}
                 needsReason={
-                  !!row.reason ||
+                  !!row.reason.trim() ||
                   issues.some(
                     (issue) =>
                       issue.id === row.id &&
                       issue.message.startsWith("Record what"),
                   )
                 }
+                disabled={busy}
                 edit={(patch, clinical) => edit(i, patch, clinical)}
               />
             ))}
@@ -223,33 +230,6 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
             ) : (
               <p className="ok">{t("All required fields are complete.")}</p>
             )}
-            <details className="contacts"><summary>{t("Course start and tracking")}</summary>
-              <label>{t("Confirmed course start date")}<input type="date" value={review.courseStart||""} onChange={e=>change({...review,courseStart:e.target.value||undefined})}/></label>
-              <small>{t("Use the start date agreed with the patient. Leave it blank when unknown.")}</small>
-            </details>
-            <details className="contacts" id="phone">
-              <summary>{t("Pharmacist contact")}</summary>
-              <label>
-                {t("Callback number")}
-                <input
-                  type="tel"
-                  value={review.pharmacistPhone}
-                  onChange={(e) =>
-                    change({ ...review, pharmacistPhone: e.target.value })
-                  }
-                />
-              </label>
-              <label className="check-label">
-                <input
-                  type="checkbox"
-                  checked={review.sharePhone}
-                  onChange={(e) =>
-                    change({ ...review, sharePhone: e.target.checked })
-                  }
-                />
-                {t("Show this number on the patient card.")}
-              </label>
-            </details>
             <p>
               {t(
                 "By selecting Confirm reviewed, I affirm that every instruction matches the prescription, dispensed package and patient preview.",
@@ -322,12 +302,14 @@ function MedicineEditor({
   expanded,
   toggle,
   blockers,
+  disabled,
 }: {
   draftId: string;
   revision: number;
   expanded: boolean;
   toggle: () => void;
   blockers: number;
+  disabled: boolean;
   row: Medicine;
   number: number;
   language: Language;
@@ -339,6 +321,7 @@ function MedicineEditor({
 }) {
   const t = ui(language);
   const [target, setTarget] = useState<EditableText>("name");
+  const [moreOpen, setMoreOpen] = useState(() => blockers === 0 && !needsReason);
   const fieldNames: Record<EditableText, string> = {
     name: t("Package name"),
     strength: t("Strength, if stated"),
@@ -390,13 +373,35 @@ function MedicineEditor({
     after_food: t("After food"),
   };
   const prn = row.occurrences.some((d) => d.when === "prn");
+  const prnIncomplete = prn && (!row.condition.trim() || !row.limit.trim());
   const hasExtra = row.strength || row.food || row.days || row.notes;
+  const altMatch =
+    /(?:doctor ne|prescription (?:says|lists|reads)|instead of|के बदले)\s+([A-Za-z0-9\u0900-\u097f][A-Za-z0-9\s\u0900-\u097f-]{1,40}?)(?:\s+(?:likha|likhi|लिखा|लिखी)|[,.;।]|$)/i.exec(
+      evidence.quote,
+    );
+  const altName = altMatch?.[1]?.trim();
+  const prnConditionOptions = [
+    t("Fever", "बुखार होने पर", "Bukhar hone par"),
+    t("Pain", "दर्द होने पर", "Dard hone par"),
+    t("Headache", "सिरदर्द होने पर", "Sir dard hone par"),
+    t("Acidity", "एसिडिटी होने पर", "Acidity hone par"),
+    t("Cough / cold", "खांसी-जुकाम होने पर", "Khansi-zukam hone par"),
+  ];
+  const prnLimitOptions = [
+    t("At most once a day", "दिन में अधिकतम एक बार", "Din mein adhiktam ek baar"),
+    t("At most twice a day", "दिन में अधिकतम दो बार", "Din mein adhiktam do baar"),
+    t("At most 3 times a day", "दिन में अधिकतम तीन बार", "Din mein adhiktam teen baar"),
+    t("Minimum 6 hours apart", "कम से कम 6 घंटे के अंतर पर", "Kam se kam 6 ghante ke baad"),
+  ];
   return (
     <section id={row.id} className={"panel medicine-editor " + styles.compact}>
       <div className="medicine-title">
         <Marker number={number} language={language} />
         <h2>{row.name || t("Unidentified package")}</h2>
         {row.strength && <strong>{row.strength}</strong>}
+        <span className={styles.shapeVerified} title={shapeLabel(number, language)}>
+          ✓ {t("Shape verified", "आकार जाँचा गया", "Shape verify hua")}
+        </span>
       </div>
       <div className={styles.chips}>
         {row.occurrences.map((d, i) => (
@@ -427,7 +432,9 @@ function MedicineEditor({
         draftId={draftId}
         revision={revision}
         row={row}
+        number={number}
         language={language}
+        disabled={disabled}
         edit={edit}
       />
       {expanded && (
@@ -443,23 +450,198 @@ function MedicineEditor({
           ))}
           {(!row.name || hasIdentityConflict(evidence)) && field("name")}
           {hasIdentityConflict(evidence) && (
-            <label>
-              {t("Re-enter the checked package name to resolve the conflict")}
-              <input
-                value={row.confirmedName || ""}
-                maxLength={160}
-                onChange={(e) =>
-                  edit({ confirmedName: e.target.value, matched: false }, false)
-                }
-              />
-            </label>
+            <div className={styles.blockerBox}>
+              {row.name && (
+                <div className={styles.quick}>
+                  <span>{t("Checked package", "जाँचा गया नाम", "Check kiya naam")}</span>
+                  <button
+                    type="button"
+                    aria-pressed={row.confirmedName?.trim() === row.name.trim()}
+                    onClick={() =>
+                      edit({ confirmedName: row.name, matched: false }, false)
+                    }
+                  >
+                    ✓ {row.name}
+                  </button>
+                  {altName && altName.toLowerCase() !== row.name.toLowerCase() && (
+                    <button
+                      type="button"
+                      aria-pressed={row.confirmedName?.trim() === altName}
+                      onClick={() =>
+                        edit({ name: altName, confirmedName: altName, matched: false })
+                      }
+                    >
+                      {t("Switch to", "यह नाम चुनें", "Yeh naam chunein")}: {altName}
+                    </button>
+                  )}
+                </div>
+              )}
+              <label>
+                {t("Re-enter the checked package name to resolve the conflict")}
+                <input
+                  value={row.confirmedName || ""}
+                  maxLength={160}
+                  onChange={(e) =>
+                    edit({ confirmedName: e.target.value, matched: false }, false)
+                  }
+                />
+              </label>
+            </div>
           )}
-          {row.occurrences.map((d,i)=> (!d.amount || !d.unit || !d.when) && <div key={i} className={styles.quick}>
-            <strong>{t("Dose")} {i+1}</strong>
-            {(!d.amount||!d.unit) && ["1/2","1","2"].map(amount=><button type="button" key={amount} onClick={()=>dose(i,{amount,unit:d.unit||"tablet"})}>{amount} {unitLabels[d.unit||"tablet"]}</button>)}
-            {!d.when && (["morning","afternoon","evening","night"] as const).map(when=><button type="button" key={when} onClick={()=>dose(i,{when})}>{timing[when]}</button>)}
-          </div>)}
-          <details className={styles.more} open={blockers===0 && !needsReason ? true : undefined}>
+          {row.occurrences.map((d, i) => {
+            const needsClock = d.when === "clock" && !clockPattern.test(d.time);
+            if (d.amount && d.unit && d.when && !needsClock) return null;
+            return (
+              <div key={i} className={styles.blockerBox}>
+                <strong>
+                  {t("Dose")} {i + 1}
+                </strong>
+                {(!d.amount || !d.unit) && (
+                  <>
+                    <div className={styles.quick}>
+                      {["1/2", "1", "2"].map((amount) => (
+                        <button
+                          type="button"
+                          key={amount}
+                          aria-pressed={d.amount === amount && Boolean(d.unit)}
+                          onClick={() =>
+                            dose(i, { amount, unit: d.unit || "tablet" })
+                          }
+                        >
+                          {amount} {unitLabels[d.unit || "tablet"]}
+                        </button>
+                      ))}
+                      {["5", "10"].map((amount) => (
+                        <button
+                          type="button"
+                          key={amount}
+                          aria-pressed={d.amount === amount}
+                          onClick={() => dose(i, { amount })}
+                        >
+                          {amount}
+                        </button>
+                      ))}
+                      {units.map((u) => (
+                        <button
+                          type="button"
+                          key={u}
+                          aria-pressed={d.unit === u}
+                          onClick={() => dose(i, { unit: u })}
+                        >
+                          {unitLabels[u]}
+                        </button>
+                      ))}
+                    </div>
+                    {!moreOpen && (
+                      <div className="field-grid">
+                        <label>
+                          {t("Amount")}
+                          <input
+                            value={d.amount}
+                            maxLength={12}
+                            placeholder="1/2"
+                            onChange={(e) => dose(i, { amount: e.target.value })}
+                          />
+                        </label>
+                        <label>
+                          {t("Unit")}
+                          <select
+                            value={d.unit}
+                            onChange={(e) =>
+                              dose(i, { unit: e.target.value as Occurrence["unit"] })
+                            }
+                          >
+                            <option value="">{t("Choose unit")}</option>
+                            {units.map((u) => (
+                              <option key={u} value={u}>
+                                {unitLabels[u]}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                    )}
+                  </>
+                )}
+                {!d.when && (
+                  <div className={styles.quick}>
+                    {(
+                      ["morning", "afternoon", "evening", "night", "clock", "prn"] as const
+                    ).map((when) => (
+                      <button
+                        type="button"
+                        key={when}
+                        onClick={() => dose(i, { when, time: "" })}
+                      >
+                        {timing[when]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {needsClock && (
+                  <div className={styles.quick}>
+                    {["08:00", "14:00", "20:00", "22:00"].map((clockVal) => (
+                      <button
+                        type="button"
+                        key={clockVal}
+                        aria-pressed={d.time === clockVal}
+                        onClick={() => dose(i, { time: clockVal })}
+                      >
+                        {clockVal}
+                      </button>
+                    ))}
+                    {!moreOpen && (
+                      <label>
+                        {t("Local clock time")}
+                        <input
+                          type="time"
+                          value={d.time}
+                          onChange={(e) => dose(i, { time: e.target.value })}
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {prnIncomplete && (
+            <div className={styles.blockerBox}>
+              <div className={styles.quick}>
+                <span>{t("As-needed condition")}</span>
+                {prnConditionOptions.map((opt) => (
+                  <button
+                    type="button"
+                    key={opt}
+                    aria-pressed={row.condition === opt}
+                    onClick={() => edit({ condition: opt })}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+              {field("condition")}
+              <div className={styles.quick}>
+                <span>{t("Use limit or interval")}</span>
+                {prnLimitOptions.map((opt) => (
+                  <button
+                    type="button"
+                    key={opt}
+                    aria-pressed={row.limit === opt}
+                    onClick={() => edit({ limit: opt })}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+              {field("limit")}
+            </div>
+          )}
+          <details
+            className={styles.more}
+            open={moreOpen}
+            onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+          >
           <summary>{t("Edit schedule and other fields")}</summary>
           <div className={styles.quick}>
             <span>{t("Food rule")}</span>
@@ -597,7 +779,7 @@ function MedicineEditor({
               {t("Add another dose")}
             </button>
           </fieldset>
-          {(prn || row.condition || row.limit) && (
+          {(prn || row.condition || row.limit) && !prnIncomplete && (
             <div className="field-grid">
               {field("condition")}
               {field("limit")}
@@ -639,25 +821,68 @@ function MedicineEditor({
           </details>
           </details>
           {needsReason && (
-            <>
+            <div className={styles.blockerBox}>
               {field("reason")}
-              <button
-                type="button"
-                className="secondary"
-                onClick={() =>
-                  edit(
-                    {
-                      reason: t(
-                        "Checked against the fictional prescription and package.",
-                      ),
-                    },
-                    false,
-                  )
-                }
-              >
-                {t("Record source comparison")}
-              </button>
-            </>
+              <div className={styles.quick}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    edit(
+                      {
+                        reason: t(
+                          "Checked against the fictional prescription and package.",
+                        ),
+                      },
+                      false,
+                    )
+                  }
+                >
+                  {t("Record source comparison")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    edit(
+                      {
+                        reason: t(
+                          "Confirmed package name, dose and timing.",
+                          "पैक का नाम, मात्रा और समय पर्चे से मिलाया।",
+                          "Pack ka naam, maatra aur samay parchi se milaaya.",
+                        ),
+                      },
+                      false,
+                    )
+                  }
+                >
+                  {t(
+                    "Confirmed dose and timing",
+                    "मात्रा और समय की पुष्टि की",
+                    "Maatra aur samay confirm kiya",
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    edit(
+                      {
+                        reason: t(
+                          "Updated instructions after checking prescription.",
+                          "पर्चा देखकर निर्देश पूरे किए।",
+                          "Parchi dekhkar nirdesh poore kiye.",
+                        ),
+                      },
+                      false,
+                    )
+                  }
+                >
+                  {t(
+                    "Updated per prescription",
+                    "पर्चे के अनुसार सुधारा",
+                    "Parchi ke anusaar sudhaara",
+                  )}
+                </button>
+              </div>
+            </div>
           )}
           <div className="row-dictation">
             <DictateButton

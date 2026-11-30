@@ -6,6 +6,12 @@ import { identityKey, packageIdentity } from "@/lib/package-identity";
 import type { ReferencePhoto } from "@/lib/reference-catalog";
 import type { Language } from "@/lib/language";
 import { ui } from "@/lib/ui-copy";
+import {
+  inferPackageForm,
+  PackageFormVisual,
+  type PackageForm,
+} from "./PackageFormVisual";
+import { patientCopy } from "./patient-copy";
 import styles from "./ReviewEditor.module.css";
 
 async function resizePhoto(file: File): Promise<string> {
@@ -42,16 +48,27 @@ type Props = {
   draftId: string;
   revision: number;
   row: Medicine;
+  number?: number;
   language: Language;
+  disabled?: boolean;
   edit: (patch: Partial<Medicine>, clinical?: boolean) => void;
 };
-export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
+export function ReviewPhoto({
+  draftId,
+  revision,
+  row,
+  number = 1,
+  language,
+  disabled = false,
+  edit,
+}: Props) {
   const t = ui(language);
   const key = identityKey(row);
   const current = useRef(key);
   current.current = key;
-  const [ignored,setIgnored]=useState<string[]>([]);
-  const [imageIndex,setImageIndex]=useState(0);
+  const fetchedKey = useRef("");
+  const [ignored, setIgnored] = useState<string[]>([]);
+  const [imageIndex, setImageIndex] = useState(0);
   const [matches, setMatches] = useState<ReferencePhoto[]>([]);
   const [phase, setPhase] = useState<"idle" | "search" | "ready" | "offline">(
     "idle",
@@ -61,15 +78,20 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
     camera = useRef<HTMLInputElement>(null);
   const [failedSrc, setFailedSrc] = useState<string[]>([]);
   useEffect(() => {
-    const controller = new AbortController();
-    setIgnored([]);setImageIndex(0);
-    setMatches([]);
-    setFailedSrc([]);
-    setUpload("idle");
+    if (fetchedKey.current !== key) {
+      fetchedKey.current = "";
+      setIgnored([]);
+      setImageIndex(0);
+      setMatches([]);
+      setFailedSrc([]);
+      setUpload("idle");
+    }
     if (!row.name) {
       setPhase("idle");
       return;
     }
+    if (disabled || fetchedKey.current === key) return;
+    const controller = new AbortController();
     setPhase("search");
     const timer = setTimeout(async () => {
       try {
@@ -88,6 +110,7 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
         if (!res.ok) throw Error("lookup");
         const data = await res.json();
         if (!controller.signal.aborted) {
+          fetchedKey.current = key;
           setMatches(data.candidates);
           setPhase("ready");
         }
@@ -99,7 +122,7 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [key, row.name, row.id, draftId, revision]);
+  }, [key, row.name, row.id, draftId, revision, disabled]);
   async function actual(selected?: File) {
     if (!selected) return;
     setUpload("working");
@@ -128,8 +151,19 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
     }
   }
   const confirmed = row.photoChoice;
-  const usable=matches.filter(p=>!ignored.includes(p.id)&&!failedSrc.includes(p.id));
-  const shown=usable.find(p=>p.id===confirmed?.id) ?? usable[imageIndex%Math.max(1,usable.length)];
+  const usable = matches.filter(
+    (p) => !ignored.includes(p.id) && !failedSrc.includes(p.id),
+  );
+  const shown =
+    usable.find((p) => p.id === confirmed?.id) ??
+    usable[imageIndex % Math.max(1, usable.length)];
+  const activeForm = inferPackageForm(row);
+  const formChoices: readonly [PackageForm, string, "tabletStrip" | "capsuleStrip" | "syrupBottle" | "dropperBottle"][] = [
+    ["tablet", "tablet", "tabletStrip"],
+    ["capsule", "capsule", "capsuleStrip"],
+    ["ml", "syrup", "syrupBottle"],
+    ["drop", "drops", "dropperBottle"],
+  ];
   return (
     <div className={styles.photos}>
       <div>
@@ -147,6 +181,36 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
                   : t("Photo unavailable")}
         </span>
       </div>
+      {!confirmed && !usable.length && (
+        <div className={styles.formPreview}>
+          <div className={styles.formArt}>
+            <PackageFormVisual
+              form={activeForm}
+              number={number}
+              label={
+                patientCopy(
+                  language,
+                  formChoices.find(([k]) => k === activeForm)![2],
+                ) +
+                " · " +
+                row.name
+              }
+            />
+          </div>
+          <div className={styles.quick}>
+            {formChoices.map(([form, val, copyKey]) => (
+              <button
+                key={form}
+                type="button"
+                aria-pressed={activeForm === form}
+                onClick={() => edit({ formulation: val, photoChoice: undefined })}
+              >
+                {patientCopy(language, copyKey)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {(shown && confirmed?.kind!=="actual" ? [shown] : []).map((p) => (
         <figure key={p.id}>
           {!failedSrc.includes(p.id) && (

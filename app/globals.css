@@ -458,6 +458,22 @@ input::placeholder {
 .tip svg {
   margin-top: 2px;
 }
+.patient-phone-box {
+  margin-bottom: 16px;
+  padding: 13px 14px;
+  background: #f5f8f2;
+  border: 1px solid #c5d5c8;
+  border-radius: 10px;
+}
+.patient-phone-box label {
+  font-weight: 650;
+}
+.patient-phone-box small {
+  display: block;
+  margin-top: 6px;
+  color: #465f52;
+  font-size: 0.84rem;
+}
 .form-bottom {
   border-top: 1px solid var(--line);
   padding-top: 16px;

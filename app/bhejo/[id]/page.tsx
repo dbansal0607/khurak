@@ -13,5 +13,14 @@ export default async function BhejoPage({
   if (d.state !== "PUBLISHED" || !d.cardToken) redirect("/check/" + d.id);
   const card = await getCard(d.cardToken);
   if (!card) notFound();
-  return <Handoff interfaceLanguage={d.interfaceLanguage} draftId={d.id} card={card} url={appOrigin() + "/c/" + d.cardToken} />;
+  return (
+    <Handoff
+      interfaceLanguage={d.interfaceLanguage}
+      draftId={d.id}
+      initialRevision={d.revision}
+      initialSharePhone={Boolean(d.review?.sharePhone)}
+      card={card}
+      url={appOrigin() + "/c/" + d.cardToken}
+    />
+  );
 }

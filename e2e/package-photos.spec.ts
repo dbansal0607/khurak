@@ -92,11 +92,11 @@ test("CHECK suggests a licensed exact package automatically and publishes only t
   await page.getByLabel("Medicine instructions").fill("Favipill 800 mg one tablet in the morning");
   await page.getByRole("button",{name:"Build card"}).click();
   await expect(page.getByRole("button",{name:"Confirm reviewed"})).toBeDisabled();
-  await page.getByRole("button",{name:/Edit medicine 1/}).click();
+  await expect(page.getByRole("button",{name:/Edit medicine 1/})).toHaveAttribute("aria-expanded","true");
   await page.getByLabel("Re-enter the checked package name to resolve the conflict").fill("Favipill");
   await page.getByRole("button",{name:"Record source comparison"}).click();
   const match = page
-    .getByRole("button", { name: "Matches dispensed package" })
+    .getByRole("button", { name: "Confirm image" })
     .first();
   await expect(match).toBeVisible({ timeout: 15000 });
   await match.click();

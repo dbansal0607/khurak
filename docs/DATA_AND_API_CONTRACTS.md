@@ -8,6 +8,10 @@ The shared Zod schemas, TypeScript types and public-card projection live in [lib
 
 **November repair.** The browser now preserves HTTP status, machine-readable error code and Retry-After. A fixed-window 429 from Khurak reports the remaining seconds for that specific bucket. Custom local extraction allows 60 attempts per owner per ten-minute window. Gemini keeps its separate owner and global limits. Local grammar supports evening as an independent named period, timing-first clauses and unresolved unfamiliar package names. Bare numeric label suffixes remain literal.
 
+## Batch approval and course dates
+
+`POST /api/drafts/[id]/confirm` accepts the current revision, the review and an explicit batch assertion. The server checks row identity, completeness, photo association and revision and atomically writes the signed projection and its seven-day card. Replaying the same signed revision returns its published card. The separate save, verify and publish routes remain available. Optional `courseStart` is a validated calendar date; `reminderTime` is an independently reviewed local clock for a named period. Both remain absent when unspecified.
+
 ## Package photos and languages
 
 Draft create and transcript updates accept `interfaceLanguage`, `speechLanguage` and `language` (patient display). All use the same three language codes. Old drafts follow their saved patient language.

@@ -9,6 +9,7 @@ import { publicCardUrl, whatsappUrl } from "@/lib/sharing";
 import { Workspace } from "./Workspace";
 import { Marker, PatientCard } from "./PatientCard";
 import { MedicinePlanner } from "./MedicinePlanner";
+import { isCourseDate, trackerRows, trackingPeriods, type TrackingPeriod } from "@/lib/course-calendar";
 import { patientCopy } from "./patient-copy";
 import { useContacts } from "./ContactContext";
 
@@ -32,8 +33,14 @@ export function Handoff({
   );
   const [message, setMessage] = useState("");
   const linkField = useRef<HTMLInputElement>(null);
-  const [printMode, setPrintMode] = useState<"labels" | "timetable">("labels");
-  function print(mode: "labels" | "timetable") {
+  const [printMode, setPrintMode] = useState<"labels" | "tracker">("labels");
+  const {timed} = trackerRows(card.medicines);
+  const longest = Math.max(0,...timed.map(row => row.days));
+  const [period, setPeriod] = useState<TrackingPeriod>(() => trackingPeriods.find(n => n >= longest) ?? 30);
+  const [printStart, setPrintStart] = useState("");
+  const start = card.courseStart || printStart;
+  const canTrack = !timed.length || isCourseDate(start);
+  function print(mode: "labels" | "tracker") {
     flushSync(() => setPrintMode(mode));
     window.print();
   }
@@ -82,16 +89,30 @@ export function Handoff({
                 <Printer size={17} />
                 {patientCopy(language, "labels")}
               </button>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => print("timetable")}
-              >
+            </div>
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              if(canTrack) print("tracker");
+            }}>
+              {timed.length > 0 && <div className="field-grid">
+                <label>{patientCopy(language,"startDate")}
+                  <input type="date" required value={start} readOnly={!!card.courseStart}
+                    onChange={e=>setPrintStart(e.currentTarget.value)}
+                    aria-describedby={card.courseStart ? undefined : "paper-start-help"}/>
+                  {!card.courseStart && <small id="paper-start-help">{patientCopy(language,"printDateHint")}</small>}
+                </label>
+                <label>{patientCopy(language,"paperPeriod")}
+                  <select value={period} onChange={e=>setPeriod(Number(e.currentTarget.value) as TrackingPeriod)}>
+                    {trackingPeriods.map(n=><option key={n} value={n}>{n}</option>)}
+                  </select>
+                </label>
+              </div>}
+              <button type="submit" className="secondary">
                 <Printer size={17} />
                 {patientCopy(language, "printPlan")}
               </button>
-            </div>
-            {printMode === "labels" ? (
+            </form>
+            {printMode === "labels" || !canTrack ? (
               <div className="label-sheet" data-print-surface="labels">
                 {card.medicines.map((m) => (
                   <div className="print-label" key={m.number}>
@@ -106,6 +127,8 @@ export function Handoff({
               <MedicinePlanner
                 card={card}
                 reference={draftId.slice(0, 8).toUpperCase()}
+                start={start}
+                period={period}
               />
             )}
           </section>

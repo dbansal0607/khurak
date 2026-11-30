@@ -89,6 +89,15 @@ test("seven-day lifetimes, owner isolation, versioned verification, idempotent p
   const migrated = await store.getCard(upgraded.cardToken!);
   assert.equal(migrated?.locale, "hi");
   assert.equal(migrated?.createdAt, publishAt);
+  let batch=await store.createDraft(owner,samples[4].text);
+  batch=await store.saveExtraction(batch,owner,extractDemo(batch.transcript));
+  const signed={...structuredClone(batch.review!),courseStart:"2026-12-01"};
+  await assert.rejects(store.confirmReview(batch,owner,batch.revision,signed),/Confirm the package/);
+  signed.rows.forEach(row=>row.matched=true);
+  const [approved,repeated]=await Promise.all([store.confirmReview(batch,owner,batch.revision,signed),store.confirmReview(batch,owner,batch.revision,signed)]);
+  assert.equal(approved.cardToken,repeated.cardToken);
+  assert.equal((await store.getCard(approved.cardToken!))?.courseStart,"2026-12-01");
+  await assert.rejects(store.confirmReview(approved,owner,batch.revision,{...signed,courseStart:"2026-12-02"}));
   second.close();
   clock.mock.mockImplementation(() => start + WEEK);
   await assert.rejects(store.getDraft(d.id, owner), /expired/);

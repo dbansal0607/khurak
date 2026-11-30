@@ -1,4 +1,15 @@
 export const messages = {
+"Dose":["खुराक","Khurak"],
+"Not specified":["नहीं बताया गया","Nahi bataya gaya"],
+"Optional reminder time":["वैकल्पिक अनुस्मारक समय","Vaikalpik reminder samay"],
+"Course start and tracking":["कोर्स की शुरुआत और रिकॉर्ड","Course ki shuruaat aur record"],
+"Confirmed course start date":["पुष्ट शुरुआत की तारीख","Pusht shuruaat ki tareekh"],
+"Use the start date agreed with the patient. Leave it blank when unknown.":["मरीज़ से पुष्टि की हुई तारीख चुनें। पता न हो तो खाली छोड़ें।","Patient se pusht tareekh chunein. Pata na ho to khaali chhodein."],
+"Edit schedule and other fields":["समय-सारणी और बाकी विवरण बदलें","Schedule aur baaki jaankaari badlein"],
+"Confirm image":["तस्वीर की पुष्टि करें","Photo confirm karein"],
+"Choose another":["दूसरी तस्वीर चुनें","Doosri photo chunein"],
+"Skip this image":["यह तस्वीर छोड़ें","Yeh photo chhodein"],
+"Photo unavailable":["तस्वीर उपलब्ध नहीं","Photo uplabdh nahi"],
   "": [" बजे", " baje"],
   "15, 10, 5 minutes before and at dose time": [
     "15, 10, 5 मिनट पहले और तय समय पर",

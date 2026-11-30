@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   blankOccurrence,
   medicineSchema,
+  occurrenceSchema,
   type Extraction,
   type Medicine,
   type Occurrence,
@@ -154,6 +155,7 @@ const providerSchema = z.strictObject({
   medicines: z
     .array(
       extractedFields.extend({
+        occurrences: z.array(occurrenceSchema.omit({reminderTime:true})).max(12),
         quote: z.string().min(1).max(4000),
         occurrenceQuotes: z.array(z.string().min(1).max(500)).max(12),
         warnings: z.array(z.string().max(240)).max(12),

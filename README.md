@@ -18,6 +18,8 @@ Open [Khurak on localhost](http://localhost:3000). Both commands work without a 
 
 Local rules also accepts “Dolo 650 in the morning and Pentos X 45 in the evening”. CHECK retains both literal package names, flags the unfamiliar name and leaves dose quantities open. A clarification displays the returned validation error. A real quota response shows its retry window.
 
+CHECK opens the first flagged package and offers direct timing and quantity corrections. For a clean batch, **Confirm reviewed** uses one server write request with a revision check. BHEJO can print dated activity trackers in weekly sections for 3, 5, 7, 14 or 30 days. Select a confirmed start date. Each reviewed dose gets its own row and only the applicable dates receive boxes.
+
 ## Try a handoff
 
 1. **BOLO.** Select Hindi, English or Hinglish. For a repeatable example, choose **Use a sample → Exact times & different doses** in English. For a custom fictional example try `Zedara one tablet at 08:30 and half a tablet at 20:15 after food for five days`. Optional contacts identify the recipient and callback.

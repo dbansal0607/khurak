@@ -50,6 +50,8 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
   const key = identityKey(row);
   const current = useRef(key);
   current.current = key;
+  const [ignored,setIgnored]=useState<string[]>([]);
+  const [imageIndex,setImageIndex]=useState(0);
   const [matches, setMatches] = useState<ReferencePhoto[]>([]);
   const [phase, setPhase] = useState<"idle" | "search" | "ready" | "offline">(
     "idle",
@@ -60,6 +62,7 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
   const [failedSrc, setFailedSrc] = useState<string[]>([]);
   useEffect(() => {
     const controller = new AbortController();
+    setIgnored([]);setImageIndex(0);
     setMatches([]);
     setFailedSrc([]);
     setUpload("idle");
@@ -125,6 +128,8 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
     }
   }
   const confirmed = row.photoChoice;
+  const usable=matches.filter(p=>!ignored.includes(p.id)&&!failedSrc.includes(p.id));
+  const shown=usable.find(p=>p.id===confirmed?.id) ?? usable[imageIndex%Math.max(1,usable.length)];
   return (
     <div className={styles.photos}>
       <div>
@@ -137,12 +142,12 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
               ? t("Searching…")
               : phase === "offline"
                 ? t("Lookup unavailable")
-                : matches.length
+                : usable.length
                   ? t("Suggested reference")
-                  : t("No exact photo")}
+                  : t("Photo unavailable")}
         </span>
       </div>
-      {matches.map((p) => (
+      {(shown && confirmed?.kind!=="actual" ? [shown] : []).map((p) => (
         <figure key={p.id}>
           {!failedSrc.includes(p.id) && (
             <img
@@ -171,8 +176,10 @@ export function ReviewPhoto({ draftId, revision, row, language, edit }: Props) {
               edit({ photoChoice: { kind: "reference", id: p.id } }, false)
             }
           >
-            {t("Matches dispensed package")}
+            {t("Confirm image")}
           </button>
+          {!confirmed && <button type="button" className="text-button" onClick={()=>setIgnored(prev=>[...prev,p.id])}>{t("Skip this image")}</button>}
+          {!confirmed && usable.length>1 && <button type="button" className="text-button" onClick={()=>setImageIndex(i=>i+1)}>{t("Choose another")}</button>}
         </figure>
       ))}
       {confirmed?.kind === "actual" && (

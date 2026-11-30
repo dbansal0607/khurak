@@ -98,6 +98,11 @@ async function route(req: NextRequest, ctx: Context) {
             : await extractGemini(draft.transcript, languageOf(draft.language));
       return reply(await store.saveExtraction(draft, owner, result));
     }
+    if (action === "confirm") {
+      const input=z.strictObject({revision:rev, assertedDemoReview:z.literal(true), review:reviewSchema}).parse(body);
+      if (draft.state !== "PUBLISHED") await store.quota("publish",owner,6,600000);
+      return reply(await store.confirmReview(draft,owner,input.revision,input.review),draft.state==="PUBLISHED"?200:201);
+    }
     if (action === "verify") {
       const input = z
         .strictObject({ revision: rev, assertedDemoReview: z.literal(true) })

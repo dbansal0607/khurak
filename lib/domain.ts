@@ -1,3 +1,4 @@
+import {isCourseDate} from "./course-calendar";
 import { z } from "zod";
 import { pick, type Language } from "./language";
 import { normalizePhone } from "./sharing";
@@ -50,6 +51,7 @@ const hindiFoods = {
 };
 const small = z.string().trim().max(160);
 export const occurrenceSchema = z.strictObject({
+  reminderTime: z.string().regex(clockPattern).optional(),
   when: z.enum(["", ...slots, "clock", "prn"]),
   time: z.string().max(5),
   amount: z.string().trim().max(12),
@@ -80,6 +82,7 @@ export const medicineSchema = z.strictObject({
     .optional(),
 });
 export const reviewSchema = z.strictObject({
+  courseStart: z.string().refine(isCourseDate).optional(),
   rows: z.array(medicineSchema).max(6),
   pharmacistPhone: z.string().max(32),
   sharePhone: z.boolean(),
@@ -100,6 +103,7 @@ export type Extraction = { rows: Medicine[]; evidence: Evidence[]; mode: Mode };
 export type Issue = { id: string; message: string };
 export type Section = keyof typeof sectionTitles;
 export type PatientItem = {
+  reminderTime?: string;
   section: Section;
   time: string;
   text: string;
@@ -123,6 +127,7 @@ export type PatientMedicine = {
   days?: string;
 };
 export type Card = {
+  courseStart?: string;
   projectionVersion?: 2;
   medicines: PatientMedicine[];
   mode: Mode;
@@ -157,7 +162,7 @@ function clinicalFields(row: Medicine) {
   // The schema orders both the extracted object and the review received over HTTP.
   const { matched, reason, confirmedName, photoChoice, ...fields } =
     medicineSchema.parse(row);
-  return JSON.stringify(fields);
+  return JSON.stringify({...fields,occurrences:fields.occurrences.map(({reminderTime,...dose})=>dose)});
 }
 export function issuesFor(extracted: Extraction, review: Review): Issue[] {
   const issues: Issue[] = [];
@@ -186,6 +191,7 @@ export function issuesFor(extracted: Extraction, review: Review): Issue[] {
     const seen = new Set<string>();
     for (const [index, dose] of row.occurrences.entries()) {
       const prefix = "Dose " + (index + 1) + " · ";
+      if (dose.reminderTime && (dose.when === 'clock' || dose.when === 'prn' || !dose.when)) flag(prefix + 'choose a named period for a separate reminder time.');
       if (!dose.when)
         flag(prefix + "choose a time of day, exact time or as-needed.");
       if (!validAmount(dose.amount) || !dose.unit)
@@ -293,6 +299,7 @@ export function makeCard(
     after_food: "Khaane ke baad",
   };
   return {
+    ...(review.courseStart ? {courseStart:review.courseStart} : {}),
     projectionVersion: 2,
     locale: language,
     mode,
@@ -348,6 +355,7 @@ export function makeCard(
           ];
           return {
             section,
+            ...(d.reminderTime ? {reminderTime:d.reminderTime} : {}),
             quantity,
             time: section === "clock" ? d.time : "",
             text: details.filter(Boolean).join(language === "hi" ? "। " : ". "),

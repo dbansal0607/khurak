@@ -235,7 +235,7 @@ export function saveTranscript(
     state: "DRAFT",
   });
 }
-export function saveReview(d: Draft, owner: string, review: Review) {
+function normalizedReview(d: Draft, review: Review) {
   if (
     !d.extraction ||
     review.rows.length !== d.extraction.rows.length ||
@@ -247,13 +247,15 @@ export function saveReview(d: Draft, owner: string, review: Review) {
       "Medicine identifiers must match the extracted packages.",
     );
   }
-  review = {
+  return {
     ...review,
     pharmacistPhone: review.sharePhone
       ? (normalizePhone(review.pharmacistPhone) ?? review.pharmacistPhone)
       : "",
   };
-  return update(d, owner, { review, verified: null, state: "NEEDS_REVIEW" });
+}
+export function saveReview(d:Draft,owner:string,review:Review) {
+  return update(d, owner, { review:normalizedReview(d,review), verified: null, state: "NEEDS_REVIEW" });
 }
 function requireComplete(d: Draft) {
   if (!d.review || !d.extraction)
@@ -315,7 +317,6 @@ export async function publish(
   owner: string,
   rev: number,
 ): Promise<Draft> {
-  const db = await getDb();
   const d = await getDraft(id, owner);
   if (d.state === "PUBLISHED" && (rev === d.revision - 1 || rev === d.revision))
     return d;
@@ -346,6 +347,18 @@ export async function publish(
       : comparisonCard;
   if (!isDeepStrictEqual(JSON.parse(JSON.stringify(comparable)), d.verified))
     throw stale();
+  return writePublication(d,owner,checked);
+}
+export async function confirmReview(d:Draft, owner:string, revision:number, input:Review) {
+  const review=normalizedReview(d,input);
+  if(d.state==='PUBLISHED' && revision===d.revision-1 && isDeepStrictEqual(review,d.review)) return d;
+  checkRevision(d,revision,'NEEDS_REVIEW','VERIFIED');
+  const reviewed={...d,review};
+  const verified=await approvedPhotos(reviewed,requireComplete(reviewed));
+  return writePublication({...reviewed,verified},owner,verified);
+}
+async function writePublication(d:Draft,owner:string,checked:Card) {
+  const {id,revision:rev}=d, db=await getDb();
   const timestamp = now(),
     expires = timestamp + WEEK,
     token = secret();
@@ -389,7 +402,7 @@ export async function publish(
   );
   if (result[0].rowsAffected) return next;
   const winner = await getDraft(id, owner);
-  if (winner.state === "PUBLISHED" && winner.revision === rev + 1)
+  if (winner.state === "PUBLISHED" && winner.revision === rev + 1 && isDeepStrictEqual(winner.review,d.review))
     return winner;
   throw stale();
 }

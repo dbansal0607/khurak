@@ -6,6 +6,8 @@ async function publishFixture(
   api: APIRequestContext,
   origin: string,
   transcript: string,
+  mode: "demo" | "local" = "demo",
+  courseStart?: string,
 ) {
   async function write(
     path: string,
@@ -22,12 +24,12 @@ async function publishFixture(
   }
   let d = await write("", { transcript, language: "en" });
   const path = "/" + d.id;
-  d = await write(path + "/extract", { revision: d.revision, mode: "demo" });
+  d = await write(path + "/extract", { revision: d.revision, mode });
   const review = d.review!;
   review.rows.forEach((row) => {
     row.matched = true;
   });
-  d = await write(path, { revision: d.revision, review }, "PATCH");
+  d = await write(path, { revision: d.revision, review: {...review, courseStart} }, "PATCH");
   d = await write(path + "/verify", {
     revision: d.revision,
     assertedDemoReview: true,
@@ -35,43 +37,67 @@ async function publishFixture(
   return write(path + "/publish", { revision: d.revision });
 }
 
-test("A4 labels and activity planner contain only the selected output; wallet celebrates one new report", async ({
+test("a confirmed start produces dated multi-week A4 tracker pages, separately from package labels", async ({
   page,
   baseURL,
 }, info) => {
-  const d = await publishFixture(page.request, baseURL!, samples[4].text);
+  const source = "Telma one tablet at 08:30 and half a tablet at 20:15 for 30 days. Dolo one tablet in the morning for three days.";
+  const d = await publishFixture(page.request, baseURL!, source, "local");
   await page.addInitScript(() => {
     window.print = () => {
       document.body.dataset.printRequested = "yes";
     };
   });
   await page.goto("/bhejo/" + d.id);
-  await page
-    .getByRole("button", { name: "Print my medicine timetable" })
-    .click();
-  const plan = page.locator('[data-print-surface="timetable"]');
-  await expect(
-    plan.getByRole("columnheader", { name: "Exact time" }),
-  ).toBeVisible();
-  await expect(plan.getByText("08:30", { exact: true })).toBeVisible();
-  await expect(plan.getByText("20:15", { exact: true })).toBeVisible();
-  await expect(plan.getByRole("columnheader", { name: "Night" })).toHaveCount(
-    0,
-  );
+  const printTracker = page.getByRole("button", { name: "Print activity tracker" });
+  await expect(page.getByLabel("Course start date", {exact:false})).toHaveValue("");
+  await printTracker.click();
+  await expect(page.locator("body")).not.toHaveAttribute("data-print-requested","yes");
+  await page.getByLabel("Course start date",{exact:false}).fill("2028-02-26");
+  await page.getByLabel("Days to print").selectOption("30");
+  await printTracker.click();
+  const plan = page.locator('[data-print-surface="tracker"]');
+  await expect(plan.locator("[data-week]")).toHaveCount(5);
+  await expect(plan.locator('time[datetime="2028-02-29"]')).toHaveCount(1);
+  await expect(plan.locator('time[datetime="2028-03-26"]')).toHaveCount(1);
+  await expect(plan.locator("tbody tr").first()).toContainText("08:30");
+  await expect(plan.locator("tbody tr").nth(1)).toContainText("20:15");
+  await expect(plan.locator('td[data-active="true"]')).toHaveCount(63);
+  await expect(plan.locator('td[data-active="false"]')).toHaveCount(27);
   await page.emulateMedia({ media: "print" });
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await expect(page.locator(".share-box")).toBeHidden();
-  await expect(plan.locator("tbody tr")).toHaveCount(1);
+  await expect(plan.locator("tbody tr")).toHaveCount(15);
   const pdf = await page.pdf({
-    path: info.outputPath("medicine-timetable.pdf"),
+    path: info.outputPath("activity-tracker.pdf"),
     preferCSSPageSize: true,
   });
   expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)?.length).toBe(5);
   await page.emulateMedia({ media: "screen" });
   await page.getByRole("button", { name: "Print medicine labels" }).click();
   await page.emulateMedia({ media: "print" });
-  await expect(page.locator(".print-label")).toHaveCount(1);
+  await expect(page.locator(".print-label")).toHaveCount(2);
   await expect(plan).toHaveCount(0);
+});
+
+test("tracker reuses the published course date and keeps medicines of unspecified duration outside the grid", async ({page,baseURL})=>{
+  const source="Dolo one tablet each morning for five days. Telma one tablet at night.";
+  const d=await publishFixture(page.request,baseURL!,source,"local","2027-01-29");
+  await page.addInitScript(()=>{window.print=()=>{};});
+  await page.goto("/bhejo/"+d.id);
+  await expect(page.getByLabel("Course start date")).toHaveValue("2027-01-29");
+  await expect(page.getByLabel("Course start date")).toHaveAttribute("readonly","");
+  await page.getByRole("button",{name:"Print activity tracker"}).click();
+  const tracker=page.locator('[data-print-surface="tracker"]');
+  await expect(tracker.locator('td[data-active="true"]')).toHaveCount(5);
+  await expect(tracker.getByRole("heading",{name:"Duration unspecified"})).toBeVisible();
+  await expect(tracker.locator("tbody")).not.toContainText("Telma");
+  await expect(tracker.locator('time[datetime="2027-02-02"]')).toHaveCount(1);
+});
+
+test("wallet celebrates a newly reported dose once and respects reduced motion", async ({page,baseURL}) => {
+  const d = await publishFixture(page.request, baseURL!, samples[4].text);
   await page.emulateMedia({ media: "screen", reducedMotion: "reduce" });
   await page.goto("/c/" + d.cardToken);
   const wallet = page.getByRole("region", { name: "Demo A", exact: true });
@@ -99,9 +125,9 @@ test("as-needed instructions print apart from scheduled doses and never create d
   });
   await page.goto("/bhejo/" + d.id);
   await page
-    .getByRole("button", { name: "Print my medicine timetable" })
+    .getByRole("button", { name: "Print activity tracker" })
     .click();
-  const plan = page.locator('[data-print-surface="timetable"]');
+  const plan = page.locator('[data-print-surface="tracker"]');
   await expect(plan.getByRole("heading", { name: "As needed" })).toBeVisible();
   await expect(plan).toContainText("Demo B");
   await expect(plan).toContainText("At most once a day");

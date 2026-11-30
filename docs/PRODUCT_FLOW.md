@@ -6,13 +6,13 @@ Choose Hindi (default), English or Hinglish. Patient display and dictation can e
 
 ## CHECK · Review
 
-Compare the transcript with the fictional prescription and dispensed packages. Each compact medicine row displays its fixed number and shape, name, timing and amount chips, stated food rule and duration. A numbered warning opens the relevant fields. Expand the row for original evidence, correction history, local times, units, editable text and voice correction. Read or listen to the patient preview before confirming. One **Confirm reviewed** action affirms the package, prescription and preview for the batch. It saves edits, verifies the resulting server revision and publishes its immutable snapshot. A failed publish after verification can be retried. Editing a clinical value clears the current confirmation and can require a reason.
+Compare the transcript with the fictional prescription and dispensed packages. Each compact medicine row displays its fixed number and shape, name, timing and amount chips, stated food rule and duration. The first flagged package opens automatically. Its missing quantity and timing have immediate shortcuts. A numbered warning opens another row. Expand the row for original evidence, correction history, local times, units, editable text and voice correction. Read or listen to the patient preview before confirming. One **Confirm reviewed** action affirms the package, prescription and preview for the batch. It saves edits, verifies the resulting server revision and publishes its immutable snapshot. A failed publish after verification can be retried. Editing a clinical value clears the current confirmation and can require a reason.
 
 ## BHEJO · Label
 
 Exact licensed references appear in CHECK. Confirm a reference with a tap or optionally photograph the actual pack. Missing photos leave the printed identifier available. [Photo coverage](REFERENCE_IMAGES.md)
 
-Print one label per medicine, including medicine number, written shape, symbol, name and verified strength. The separate A4 timetable shows reviewed periods, exact times, food rules, durations and checkboxes for paper tracking. As-needed medicines have their own section. A medicine keeps its number across every occurrence. Attach labels to dummy outer packages with the original name, strength, batch and expiry visible. The patient number selects the WhatsApp recipient. The callback is visible on the card only with consent.
+Print one label per medicine, including medicine number, written shape, symbol, name and verified strength. The separate A4 activity tracker takes an explicitly confirmed course start and a 3/5/7/14/30-day horizon. Weekly sections repeat the numbered identifiers. Short courses have inactive cells, and unspecified duration and as-needed instructions have separate unboxed sections. As-needed medicines have their own section. A medicine keeps its number across every occurrence. Attach labels to dummy outer packages with the original name, strength, batch and expiry visible. The patient number selects the WhatsApp recipient. The callback is visible on the card only with consent.
 
 ## DAWAI CARD · Read, listen and record
 

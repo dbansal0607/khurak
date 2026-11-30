@@ -2,9 +2,9 @@ import { pick, type Language } from "@/lib/language";
 
 const patientPhrases = {
   planner: [
-    "Medicine activity planner",
-    "दवा की समय-सारणी",
-    "Dawai ka timetable",
+    "My Medicine Activity Tracker",
+    "मेरी दवा का दैनिक रिकॉर्ड",
+    "Meri dawai ka daily record",
   ],
   labels: [
     "Print medicine labels",
@@ -12,9 +12,9 @@ const patientPhrases = {
     "Dawai ke labels print karein",
   ],
   printPlan: [
-    "Print my medicine timetable",
-    "मेरी दवा की समय-सारणी छापें",
-    "Mera dawai timetable print karein",
+    "Print activity tracker",
+    "दवा का दैनिक रिकॉर्ड छापें",
+    "Dawai ka daily record print karein",
   ],
   printHeading: [
     "Print for your patient",
@@ -23,7 +23,14 @@ const patientPhrases = {
   ],
   issued: ["Issued", "जारी तिथि", "Jaari tareekh"],
   cardRef: ["Card reference", "कार्ड पहचान", "Card pehchaan"],
-  trackingDate: ["Tracking date", "दर्ज करने की तिथि", "Darj karne ki tareekh"],
+  startDate: ["Course start date", "दवा शुरू करने की तारीख", "Dawai shuru karne ki tareekh"],
+  printDateHint: ["Enter the start date confirmed with the prescription for this paper tracker.", "इस कागज़ी रिकॉर्ड के लिए पर्चे से पुष्टि की हुई आरंभ तिथि भरें।", "Is paper record ke liye parche se pushti ki hui shuru ki tareekh bharein."],
+  paperPeriod: ["Days to print", "छापने के लिए दिन", "Print karne ke din"],
+  week: ["Week", "सप्ताह", "Hafta"],
+  medicineSlot: ["Medicine and dose", "दवा और खुराक", "Dawai aur khurak"],
+  durationUnknown: ["Duration unspecified", "अवधि नहीं बताई गई", "Avadhi nahi bataayi gayi"],
+  inactive: ["Outside the reviewed course", "तय अवधि से बाहर", "Tay avadhi ke baahar"],
+  paperBox: ["Paper check box", "कागज़ पर निशान लगाने का खाना", "Kaagaz par nishaan lagaane ka khaana"],
   daily: ["Scheduled doses", "तय खुराकें", "Tay khurakein"],
   medicine: ["Medicine", "दवा", "Dawai"],
   exact: ["Exact time", "घड़ी का समय", "Tay samay"],
@@ -34,9 +41,9 @@ const patientPhrases = {
   prn: ["As needed", "ज़रूरत पड़ने पर", "Zaroorat par"],
   notes: ["Additional directions", "अन्य निर्देश", "Anya nirdesh"],
   paper: [
-    "Use one sheet per day during the prescribed course. Mark a box on paper after the corresponding dose. The digital card keeps its own record.",
-    "बताई गई अवधि में हर दिन एक शीट लें। खुराक लेने पर उसी खाने में निशान लगाएँ। डिजिटल कार्ड में अलग से दर्ज होता है।",
-    "Bataayi avadhi mein har din ek sheet lein. Khurak lene par usi box mein nishaan lagaayein. Digital card ka record alag rehta hai.",
+    "Tick the dated box after each dose. A dash marks a day outside the reviewed course. Paper marks stay on this sheet.",
+    "हर खुराक लेने के बाद उस तारीख के खाने में निशान लगाएँ। डैश वाला दिन तय अवधि से बाहर है। ये निशान इसी कागज़ पर रहते हैं।",
+    "Har khurak ke baad us tareekh ke box mein nishaan lagaayein. Dash waala din tay avadhi se baahar hai. Ye nishaan isi kaagaz par rehte hain.",
   ],
   reference: [
     "Reviewed reference photo",

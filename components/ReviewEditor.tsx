@@ -54,7 +54,7 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
     ...review,
     rows: review.rows.map((row) => ({ ...row, matched: true })),
   });
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(()=>issues.find(issue=>review.rows.some(row=>row.id===issue.id))?.id ?? null);
   const dirty = JSON.stringify(review) !== JSON.stringify(draft.review);
 
   function change(next: Review) {
@@ -93,35 +93,17 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
     setBusy(true);
     setMessage("");
     try {
-      let current = draft;
-      if (kind !== "publish") {
-        const checked =
-          kind === "verify"
-            ? {
-                ...review,
-                rows: review.rows.map((row) => ({ ...row, matched: true })),
-              }
-            : review;
-        current = await draftRequest("/" + draft.id, "PATCH", {
-          revision: current.revision,
-          review: checked,
+      if(kind==="save"){
+        const saved=await draftRequest("/"+draft.id,"PATCH",{revision:draft.revision,review});
+        setDraft(saved); setReview(saved.review!);setMessage(t("Review saved."));
+      }else{
+        if(kind==="verify") await draftRequest("/"+draft.id+"/confirm","POST",{
+          revision:draft.revision,assertedDemoReview:true,
+          review:{...review,rows:review.rows.map(row=>({...row,matched:true}))}
         });
-        setDraft(current);
-        setReview(current.review!);
+        else await draftRequest("/"+draft.id+"/publish","POST",{revision:draft.revision});
+        router.push("/bhejo/"+draft.id);
       }
-      if (kind === "verify") {
-        current = await draftRequest("/" + draft.id + "/verify", "POST", {
-          revision: current.revision,
-          assertedDemoReview: true,
-        });
-        setDraft(current);
-      }
-      if (kind === "publish" || kind === "verify") {
-        await draftRequest("/" + draft.id + "/publish", "POST", {
-          revision: current.revision,
-        });
-        router.push("/bhejo/" + draft.id);
-      } else setMessage(t("Review saved."));
     } catch (e) {
       setMessage(requestError(language, e));
     } finally {
@@ -241,6 +223,10 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
             ) : (
               <p className="ok">{t("All required fields are complete.")}</p>
             )}
+            <details className="contacts"><summary>{t("Course start and tracking")}</summary>
+              <label>{t("Confirmed course start date")}<input type="date" value={review.courseStart||""} onChange={e=>change({...review,courseStart:e.target.value||undefined})}/></label>
+              <small>{t("Use the start date agreed with the patient. Leave it blank when unknown.")}</small>
+            </details>
             <details className="contacts" id="phone">
               <summary>{t("Pharmacist contact")}</summary>
               <label>
@@ -364,7 +350,7 @@ function MedicineEditor({
   function dose(index: number, patch: Partial<Occurrence>) {
     edit({
       occurrences: row.occurrences.map((d, i) =>
-        i === index ? { ...d, ...patch } : d,
+        i === index ? { ...d, ...(patch.when !== undefined && (patch.when==="clock" || patch.when==="prn" || !patch.when) ? {reminderTime:undefined}:{}), ...patch } : d,
       ),
     });
   }
@@ -416,7 +402,7 @@ function MedicineEditor({
         {row.occurrences.map((d, i) => (
           <span key={i}>
             {d.time || timing[d.when]} · {d.amount}{" "}
-            {d.unit ? unitLabels[d.unit] : "?"}
+            {d.unit ? unitLabels[d.unit] : t("Not specified")}
           </span>
         ))}
         <span>{foodLabels[row.food]}</span>
@@ -425,11 +411,7 @@ function MedicineEditor({
             {t("Corrections")} · {evidence.corrections.length}
           </span>
         )}
-        {row.days && (
-          <span>
-            {row.days} {t("days")}
-          </span>
-        )}
+        <span>{t("Duration")} · {row.days ? row.days+" "+t("days") : t("Not specified")}</span>
       </div>
       <button
         type="button"
@@ -454,6 +436,31 @@ function MedicineEditor({
             <summary>{t("Source and corrections")}</summary>
             <blockquote>{evidence.quote}</blockquote>
           </details>
+          {[...evidence.warnings, ...evidence.corrections].map((s, i) => (
+            <p key={i} className="notice">
+              {translatedMessage(language, s)}
+            </p>
+          ))}
+          {(!row.name || hasIdentityConflict(evidence)) && field("name")}
+          {hasIdentityConflict(evidence) && (
+            <label>
+              {t("Re-enter the checked package name to resolve the conflict")}
+              <input
+                value={row.confirmedName || ""}
+                maxLength={160}
+                onChange={(e) =>
+                  edit({ confirmedName: e.target.value, matched: false }, false)
+                }
+              />
+            </label>
+          )}
+          {row.occurrences.map((d,i)=> (!d.amount || !d.unit || !d.when) && <div key={i} className={styles.quick}>
+            <strong>{t("Dose")} {i+1}</strong>
+            {(!d.amount||!d.unit) && ["1/2","1","2"].map(amount=><button type="button" key={amount} onClick={()=>dose(i,{amount,unit:d.unit||"tablet"})}>{amount} {unitLabels[d.unit||"tablet"]}</button>)}
+            {!d.when && (["morning","afternoon","evening","night"] as const).map(when=><button type="button" key={when} onClick={()=>dose(i,{when})}>{timing[when]}</button>)}
+          </div>)}
+          <details className={styles.more} open={blockers===0 && !needsReason ? true : undefined}>
+          <summary>{t("Edit schedule and other fields")}</summary>
           <div className={styles.quick}>
             <span>{t("Food rule")}</span>
             {Object.entries(foodLabels).map(([value, label]) => (
@@ -480,24 +487,6 @@ function MedicineEditor({
               </button>
             ))}
           </div>
-          {[...evidence.warnings, ...evidence.corrections].map((s, i) => (
-            <p key={i} className="notice">
-              {translatedMessage(language, s)}
-            </p>
-          ))}
-          {(!row.name || hasIdentityConflict(evidence)) && field("name")}
-          {hasIdentityConflict(evidence) && (
-            <label>
-              {t("Re-enter the checked package name to resolve the conflict")}
-              <input
-                value={row.confirmedName || ""}
-                maxLength={160}
-                onChange={(e) =>
-                  edit({ confirmedName: e.target.value, matched: false }, false)
-                }
-              />
-            </label>
-          )}
           <fieldset className="dose-fieldset">
             <legend>{t("Schedule and dose")}</legend>
             {row.occurrences.map((d, i) => (
@@ -547,6 +536,7 @@ function MedicineEditor({
                     ))}
                   </select>
                 </label>
+                {d.when && d.when !== "clock" && d.when!=="prn" && <label>{t("Optional reminder time")}<input type="time" value={d.reminderTime || ""} onChange={e=>dose(i,{reminderTime:e.target.value||undefined})}/></label>}
                 {d.when === "clock" && (
                   <label>
                     {t("Local clock time")}
@@ -646,6 +636,7 @@ function MedicineEditor({
               </label>
             </div>
             {field("notes")}
+          </details>
           </details>
           {needsReason && (
             <>

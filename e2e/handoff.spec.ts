@@ -354,8 +354,18 @@ test("three unflagged medicines need one CHECK action and retain independent lan
     3,
   );
   await page.reload();
-  await page.getByRole("button", { name: "Confirm reviewed" }).click();
+  const confirm=page.getByRole("button",{name:"Confirm reviewed"});
+  await expect(confirm).toBeEnabled();
+  const writes:string[]=[];
+  page.on("request",r=>{if(r.url().includes("/api/drafts/")&&r.method()!=="GET")writes.push(new URL(r.url()).pathname.split("/").pop()!);});
+  await page.evaluate(()=>{sessionStorage.setItem("qa-review-clicks","0");document.addEventListener("click",()=>sessionStorage.setItem("qa-review-clicks",String(Number(sessionStorage.getItem("qa-review-clicks"))+1)),true);});
+  const started=performance.now();
+  await confirm.click();
   await expect(page).toHaveURL(/\/bhejo\//);
+  expect(writes).toEqual(["confirm"]);
+  const clicks=await page.evaluate(()=>Number(sessionStorage.getItem("qa-review-clicks")));
+  expect(clicks).toBe(1);
+  console.log("CHECK benchmark: "+clicks+" click, "+Math.round(performance.now()-started)+" ms from enabled approval to BHEJO (automated).");
   const url = await page.locator("input[readonly]").inputValue();
   await page.goto(url);
   await expect(page.getByLabel("Maine dawai le li")).toHaveCount(3);

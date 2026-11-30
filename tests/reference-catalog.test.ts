@@ -90,3 +90,59 @@ test("only a consistently stated solid dose form supplies a missing package form
     "",
   );
 });
+test("Pharmassist requires an exact reviewed pack and filters changed source revisions", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const fetcher = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("timeout");
+  });
+  const id = {
+    name: "Dolo-650",
+    strength: "650 mg",
+    formulation: "tablets",
+    manufacturer: "Micro Labs Limited",
+  };
+  const candidates = await lookupReferences(id);
+  assert.equal(candidates.length, 2);
+  assert.equal(fetcher.mock.callCount(), 1);
+  for (const p of candidates) {
+    assert.equal(resolveReference(id, p.id)?.id, p.id);
+    assert.equal(p.license, "CC BY 4.0");
+    assert.ok(p.credit.includes("Tharaka P"));
+    assert.equal(
+      readFileSync("public" + p.imageUrl).toString("ascii", 8, 12),
+      "WEBP",
+    );
+  }
+  const ciplar = await lookupReferences({
+    name: "Ciplar",
+    strength: "10 mg",
+    formulation: "tablet",
+  });
+  assert.equal(ciplar.length, 1);
+  assert.ok(ciplar[0].sourceUrl.includes("mendeley.com"));
+  for (const patch of [
+    { strength: "650" },
+    { strength: "500 mg" },
+    { formulation: "capsule" },
+    { name: "Telma 40" },
+    { name: "Thyronorm" },
+    { variant: "XR" },
+    { manufacturer: "Unknown" },
+    { packageType: "bottle" },
+  ]) {
+    assert.deepEqual(await lookupReferences({ ...id, ...patch }), []);
+    assert.equal(resolveReference({ ...id, ...patch }, candidates[0].id), null);
+  }
+  now += 61000;
+  fetcher.mock.mockImplementation(
+    async () =>
+      Response.json([
+        {
+          id: "63f9b02e-9069-4b44-8ef7-c10c99a3fbc4",
+          content_details: { sha256_hash: "changed" },
+        },
+      ]) as never,
+  );
+  assert.deepEqual(await lookupReferences(id), []);
+});

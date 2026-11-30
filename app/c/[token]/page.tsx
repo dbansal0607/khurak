@@ -18,11 +18,20 @@ export default async function PatientPage({
     <>
       <Header patient language={language} />
       <main id="main" className="patient-page">
-        <h1 className="sr-only" lang={language === "hinglish" ? "hi-Latn" : language}>
-          {pick(language, "Khurak medicine card", "ख़ुराक दवा कार्ड", "Khurak dawai card")}
+        <h1
+          className="sr-only"
+          lang={language === "hinglish" ? "hi-Latn" : language}
+        >
+          {pick(
+            language,
+            "Khurak medicine card",
+            "ख़ुराक दवा कार्ड",
+            "Khurak dawai card",
+          )}
         </h1>
         <PatientCard
           card={card}
+          cardToken={token}
           trackingId={digest("journal:" + token).slice(0, 32)}
           cloudToken={sarvamEnabled() ? token : undefined}
         />

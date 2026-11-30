@@ -52,7 +52,14 @@ export async function getDb() {
     globalDB.khurakNextPurge = timestamp + 60000;
     try {
       await db.batch(
-        ["drafts", "cards", "buckets", "package_photos"].map((table) => ({
+        [
+          "drafts",
+          "cards",
+          "buckets",
+          "package_photos",
+          "care_events",
+          "care_pairs",
+        ].map((table) => ({
           sql: "DELETE FROM " + table + " WHERE expires <= ?",
           args: [timestamp],
         })),
@@ -90,6 +97,10 @@ async function initialize() {
       "CREATE TABLE IF NOT EXISTS cards (token TEXT PRIMARY KEY, source TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, data TEXT NOT NULL)",
       "CREATE TABLE IF NOT EXISTS buckets (id TEXT PRIMARY KEY, hits INTEGER NOT NULL, expires INTEGER NOT NULL)",
       "CREATE TABLE IF NOT EXISTS package_photos (id TEXT PRIMARY KEY, draft TEXT NOT NULL, medicine TEXT NOT NULL, identity TEXT NOT NULL, owner TEXT NOT NULL, bytes BLOB NOT NULL, published INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS care_pairs (admin TEXT PRIMARY KEY, invite TEXT UNIQUE, reader TEXT UNIQUE, card TEXT NOT NULL, expires INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS care_events (pair TEXT NOT NULL, id TEXT NOT NULL, due INTEGER NOT NULL, status TEXT NOT NULL, expires INTEGER NOT NULL, PRIMARY KEY(pair,id))",
+      "CREATE INDEX IF NOT EXISTS care_events_expiry ON care_events(expires)",
+      "CREATE INDEX IF NOT EXISTS care_pairs_expiry ON care_pairs(expires)",
       "CREATE INDEX IF NOT EXISTS package_photos_expiry ON package_photos(expires)",
       "CREATE INDEX IF NOT EXISTS drafts_expiry ON drafts(expires)",
       "CREATE INDEX IF NOT EXISTS cards_expiry ON cards(expires)",
@@ -254,8 +265,12 @@ function normalizedReview(d: Draft, review: Review) {
       : "",
   };
 }
-export function saveReview(d:Draft,owner:string,review:Review) {
-  return update(d, owner, { review:normalizedReview(d,review), verified: null, state: "NEEDS_REVIEW" });
+export function saveReview(d: Draft, owner: string, review: Review) {
+  return update(d, owner, {
+    review: normalizedReview(d, review),
+    verified: null,
+    state: "NEEDS_REVIEW",
+  });
 }
 function requireComplete(d: Draft) {
   if (!d.review || !d.extraction)
@@ -347,18 +362,29 @@ export async function publish(
       : comparisonCard;
   if (!isDeepStrictEqual(JSON.parse(JSON.stringify(comparable)), d.verified))
     throw stale();
-  return writePublication(d,owner,checked);
+  return writePublication(d, owner, checked);
 }
-export async function confirmReview(d:Draft, owner:string, revision:number, input:Review) {
-  const review=normalizedReview(d,input);
-  if(d.state==='PUBLISHED' && revision===d.revision-1 && isDeepStrictEqual(review,d.review)) return d;
-  checkRevision(d,revision,'NEEDS_REVIEW','VERIFIED');
-  const reviewed={...d,review};
-  const verified=await approvedPhotos(reviewed,requireComplete(reviewed));
-  return writePublication({...reviewed,verified},owner,verified);
+export async function confirmReview(
+  d: Draft,
+  owner: string,
+  revision: number,
+  input: Review,
+) {
+  const review = normalizedReview(d, input);
+  if (
+    d.state === "PUBLISHED" &&
+    revision === d.revision - 1 &&
+    isDeepStrictEqual(review, d.review)
+  )
+    return d;
+  checkRevision(d, revision, "NEEDS_REVIEW", "VERIFIED");
+  const reviewed = { ...d, review };
+  const verified = await approvedPhotos(reviewed, requireComplete(reviewed));
+  return writePublication({ ...reviewed, verified }, owner, verified);
 }
-async function writePublication(d:Draft,owner:string,checked:Card) {
-  const {id,revision:rev}=d, db=await getDb();
+async function writePublication(d: Draft, owner: string, checked: Card) {
+  const { id, revision: rev } = d,
+    db = await getDb();
   const timestamp = now(),
     expires = timestamp + WEEK,
     token = secret();
@@ -402,7 +428,11 @@ async function writePublication(d:Draft,owner:string,checked:Card) {
   );
   if (result[0].rowsAffected) return next;
   const winner = await getDraft(id, owner);
-  if (winner.state === "PUBLISHED" && winner.revision === rev + 1 && isDeepStrictEqual(winner.review,d.review))
+  if (
+    winner.state === "PUBLISHED" &&
+    winner.revision === rev + 1 &&
+    isDeepStrictEqual(winner.review, d.review)
+  )
     return winner;
   throw stale();
 }

@@ -2,8 +2,8 @@ import { clockPattern, type Card, type PatientMedicine } from "./domain";
 
 export const reminderOffsets = {
   at: [0],
-  five: [5, 0],
-  quarter: [15, 10, 5, 0],
+  quarter: [15, 0],
+  advance45: [45, 30, 15, 0],
 } as const;
 export type Cadence = keyof typeof reminderOffsets;
 export type Preferences = {
@@ -40,12 +40,19 @@ export function withinTrackingWindow(
 ) {
   if (!card.createdAt || at < card.createdAt || at >= card.expiresAt)
     return false;
+  if (!card.courseStart) return !medicine.days;
   const day =
-    calendarNumber(new Date(at)) - calendarNumber(new Date(card.createdAt));
+    calendarNumber(new Date(at)) -
+    Date.parse(card.courseStart + "T00:00:00Z") / 86400000;
   return day >= 0 && (!medicine.days || day < Number(medicine.days));
 }
 
-type Scheduled = { id: string; at: number; number: number; index: number };
+export type Scheduled = {
+  id: string;
+  at: number;
+  number: number;
+  index: number;
+};
 export type Reminder = Scheduled & { alarm: number; offset: number };
 
 export function futureClocks(card: Card, now: number): Scheduled[] {
@@ -60,8 +67,9 @@ export function futureClocks(card: Card, now: number): Scheduled[] {
   ) {
     for (const medicine of card.medicines) {
       medicine.instructions.forEach((dose, index) => {
-        if (dose.section !== "clock" || !clockPattern.test(dose.time)) return;
-        const [hour, minute] = dose.time.split(":").map(Number);
+        const time = dose.section === "clock" ? dose.time : dose.reminderTime;
+        if (dose.section === "prn" || !time || !clockPattern.test(time)) return;
+        const [hour, minute] = time.split(":").map(Number);
         const at = new Date(day);
         at.setHours(hour, minute, 0, 0);
         // A spring-forward gap has no such local time on this date.
@@ -201,16 +209,73 @@ export class PatientJournal {
   undo(id: string) {
     this.put("taken:" + id, null);
   }
+  pair(): { admin: string; invite: string; label: string } | null {
+    try {
+      const p = JSON.parse(this.get("caregiver") || "null");
+      return p &&
+        typeof p.admin === "string" &&
+        typeof p.invite === "string" &&
+        typeof p.label === "string"
+        ? p
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  setPair(pair: ReturnType<PatientJournal["pair"]>) {
+    this.put("caregiver", pair ? JSON.stringify(pair) : null);
+  }
+  acknowledged(id: string) {
+    return !!this.get("aware:" + id);
+  }
+  acknowledge(id: string) {
+    this.put("aware:" + id, "1");
+    this.put("snooze:" + id, null);
+  }
+  snooze(dose: Scheduled, now: number) {
+    if (this.taken(dose.id) || now >= dose.at) return;
+    this.put("snooze:" + dose.id, String(Math.min(dose.at, now + 15 * 60000)));
+  }
+  eligible(r: Reminder) {
+    return (
+      !this.taken(r.id) &&
+      (r.offset === 0 ||
+        (!this.acknowledged(r.id) &&
+          r.alarm >= Number(this.get("snooze:" + r.id) || 0)))
+    );
+  }
+  schedule(clocks: Scheduled[], cadence: Cadence, now: number) {
+    const regular = upcomingReminders(clocks, cadence, now).filter((r) =>
+      this.eligible(r),
+    );
+    for (const c of clocks) {
+      const alarm = Number(this.get("snooze:" + c.id));
+      if (
+        alarm > now &&
+        alarm < c.at &&
+        !regular.some((r) => r.id === c.id && r.alarm === alarm) &&
+        !this.acknowledged(c.id) &&
+        !this.taken(c.id)
+      )
+        regular.push({ ...c, alarm, offset: -1 });
+    }
+    return regular.sort((a, b) => a.alarm - b.alarm);
+  }
+  wasDisplayed(reminder: Reminder) {
+    return !!this.get("alert:" + reminder.id + "/" + reminder.alarm);
+  }
   claimReminder(reminder: Reminder, now: number) {
-    const key = "alert:" + reminder.id + "/" + reminder.offset;
+    const key = "alert:" + reminder.id + "/" + reminder.alarm;
     const prefs = this.preferences();
     if (
       now >= this.expiresAt ||
       now < reminder.alarm ||
       now - reminder.alarm > 5000 ||
       !prefs.enabled ||
-      !reminderOffsets[prefs.cadence].some((v) => v === reminder.offset) ||
-      this.taken(reminder.id) !== null ||
+      (reminder.offset === -1
+        ? Number(this.get("snooze:" + reminder.id)) !== reminder.alarm
+        : !reminderOffsets[prefs.cadence].some((v) => v === reminder.offset)) ||
+      !this.eligible(reminder) ||
       this.get(key)
     )
       return false;

@@ -21,13 +21,13 @@ function fixture() {
     "demo",
     start + WEEK,
   );
-  return { ...card, createdAt: start };
+  return { ...card, courseStart: "2026-11-28", createdAt: start };
 }
 test("clock reminders skip past times, courses, expiry and non-clock occurrences", () => {
   const card = fixture();
   const clocks = futureClocks(card, start);
   assert.equal(clocks.length, 3);
-  const events = upcomingReminders(clocks, "quarter", start);
+  const events = upcomingReminders(clocks, "advance45", start);
   assert.deepEqual(
     events
       .slice(0, 4)
@@ -36,14 +36,14 @@ test("clock reminders skip past times, courses, expiry and non-clock occurrences
         new Date(r.alarm).getMinutes(),
       ]),
     [
+      [13, 15],
+      [13, 30],
       [13, 45],
-      [13, 50],
-      [13, 55],
       [14, 0],
     ],
   );
   assert.ok(
-    upcomingReminders(clocks, "quarter", events[1].alarm).every(
+    upcomingReminders(clocks, "advance45", events[1].alarm).every(
       (r) => r.alarm > events[1].alarm,
     ),
   );
@@ -59,11 +59,11 @@ test("dose journal preserves first self-report, undo, independent days and remin
   const card = fixture();
   const journal = new PatientJournal(null, "fictional-key", card.expiresAt);
   const clock = futureClocks(card, start)[0];
-  const events = upcomingReminders([clock], "quarter", start);
+  const events = upcomingReminders([clock], "advance45", start);
   assert.equal(journal.claimReminder(events[0], events[0].alarm), false);
   journal.setPreferences({
     enabled: true,
-    cadence: "quarter",
+    cadence: "advance45",
     notifications: false,
   });
   assert.equal(journal.claimReminder(events[0], events[0].alarm), true);
@@ -86,4 +86,49 @@ test("dose journal preserves first self-report, undo, independent days and remin
   assert.equal(journal.claimReminder(events[3], events[3].alarm), true);
   journal.purgeExpired(card.expiresAt);
   assert.equal(journal.taken(clock.id), null);
+});
+test("awareness, snooze and consumption share occurrence state across the reminder stages", () => {
+  const card = fixture(),
+    journal = new PatientJournal(null, "local", card.expiresAt);
+  const dose = futureClocks(card, start)[0];
+  const [first, second, third, due] = upcomingReminders(
+    [dose],
+    "advance45",
+    start,
+  );
+  journal.setPreferences({
+    enabled: true,
+    cadence: "advance45",
+    notifications: false,
+  });
+  journal.snooze(dose, first.alarm + 60000);
+  const timeline = journal.schedule([dose], "advance45", first.alarm + 60000);
+  assert.equal(timeline[0].alarm, second.alarm + 60000);
+  assert.equal(timeline[0].offset, -1);
+  assert.equal(journal.claimReminder(second, second.alarm), false);
+  assert.ok(journal.claimReminder(timeline[0], timeline[0].alarm));
+  journal.acknowledge(dose.id);
+  assert.equal(journal.taken(dose.id), null);
+  assert.equal(journal.claimReminder(third, third.alarm), false);
+  assert.ok(journal.claimReminder(due, due.alarm));
+  journal.mark(dose.id, due.at);
+  assert.deepEqual(journal.schedule([dose], "advance45", start), []);
+});
+test("course dates and explicitly configured reminders control named slots", () => {
+  const c = fixture(),
+    m = c.medicines[0];
+  c.courseStart = "";
+  assert.deepEqual(futureClocks(c, start), []);
+  c.courseStart = "2026-11-29";
+  m.instructions = [
+    { ...m.instructions[0], section: "night", time: "", reminderTime: "00:15" },
+  ];
+  const [next] = futureClocks(c, start);
+  assert.equal(new Date(next.at).getDate(), 29);
+  assert.equal(
+    new Date(upcomingReminders([next], "advance45", start)[0].alarm).getDate(),
+    28,
+  );
+  delete m.instructions[0].reminderTime;
+  assert.deepEqual(futureClocks(c, start), []);
 });

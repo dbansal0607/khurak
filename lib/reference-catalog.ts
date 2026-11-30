@@ -52,12 +52,6 @@ function matches(identity: ReferenceIdentity) {
     )
   );
 }
-export function resolveReference(
-  identity: ReferenceIdentity,
-  id: string,
-): ReferencePhoto | null {
-  return id === reference.id && matches(identity) ? { ...reference } : null;
-}
 
 // A source query contains only the licensed file title. Patient and draft data stay local.
 // The shipped derivative remains tied to the licensed revision when Commons is offline.
@@ -107,9 +101,156 @@ async function checkSource(): Promise<boolean> {
   }
   return pending;
 }
+
+type Provider = {
+  resolve(identity: ReferenceIdentity, id: string): ReferencePhoto | null;
+  lookup(identity: ReferenceIdentity): Promise<ReferencePhoto[]>;
+};
+const commons: Provider = {
+  resolve(identity, id) {
+    return id === reference.id && matches(identity) ? { ...reference } : null;
+  },
+  async lookup(identity) {
+    return matches(identity) && (await checkSource()) ? [{ ...reference }] : [];
+  },
+};
+
+const researchPhotos = [
+  {
+    asset: "dolo-650",
+    brand: "dolo",
+    mg: 650,
+    folder: "e8ff7904-d790-408e-aa19-e18dd4fba1f2",
+    file: "63f9b02e-9069-4b44-8ef7-c10c99a3fbc4",
+    sha: "7a187ed19b870162b294068464e4e6231cf6ad030f1228822f4f2cc556dde040",
+  },
+  {
+    asset: "dolo-650-alt",
+    brand: "dolo",
+    mg: 650,
+    folder: "e8ff7904-d790-408e-aa19-e18dd4fba1f2",
+    file: "d601470d-2215-49f7-b104-8e8173e3bf89",
+    sha: "7406b1e1cdb3eb6152e9a714772b080ae8e101e274870b1501dc4cc725ef1356",
+  },
+  {
+    asset: "ciplar-10",
+    brand: "ciplar",
+    mg: 10,
+    folder: "f468eab0-bbf7-49c0-85c4-f03873f8611b",
+    file: "2272c6e4-d7ef-43e5-b194-3bffbf9c33d0",
+    sha: "017aada6dae7f0603434d3f21b404e7bf42f134f6f78f7a1873586ca0c3a08ae",
+  },
+];
+type Pack = (typeof researchPhotos)[number];
+function exactPack(identity: ReferenceIdentity, pack: Pack) {
+  const name = normalize(identity.name).replaceAll("-", " ");
+  const maker = normalize(identity.manufacturer).replaceAll(".", "");
+  return (
+    [pack.brand, pack.brand + " " + pack.mg].includes(name) &&
+    normalize(identity.strength).replace(/\s+/g, "") === pack.mg + "mg" &&
+    ["tablet", "tablets"].includes(normalize(identity.formulation)) &&
+    !normalize(identity.variant) &&
+    (!maker ||
+      (pack.brand === "dolo" &&
+        ["micro labs limited", "micro labs ltd"].includes(maker))) &&
+    ["", "strip", "blister", "blister pack"].includes(
+      normalize(identity.packageType),
+    )
+  );
+}
+function packPhoto(pack: Pack): ReferencePhoto {
+  return {
+    id: "pharmassist-" + pack.asset,
+    imageUrl: "/references/" + pack.asset + ".webp",
+    sourceUrl:
+      "https://data.mendeley.com/datasets/zbnhmbbymd/1/files/" + pack.file,
+    sourceName: "Pharmassist · Mendeley Data",
+    credit:
+      "Kapilesh N, Tharaka P, Eesha C, Rekha D and Bhargavi R · resized and converted to WebP",
+    license: "CC BY 4.0",
+    licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    caption:
+      (pack.brand === "dolo" ? "Dolo" : "Ciplar") +
+      " " +
+      pack.mg +
+      " mg tablets · blister pack",
+  };
+}
+const folders = new Map<
+  string,
+  { trusted: Set<string>; until: number; pending?: Promise<Set<string>> }
+>();
+function verifiedFiles(folder: string): Promise<Set<string>> {
+  const packs = researchPhotos.filter((p) => p.folder === folder);
+  const state = folders.get(folder) ?? {
+    trusted: new Set(packs.map((p) => p.file)),
+    until: 0,
+  };
+  folders.set(folder, state);
+  if (Date.now() < state.until) return Promise.resolve(state.trusted);
+  return (state.pending ??= (async () => {
+    try {
+      const res = await fetch(
+        "https://data.mendeley.com/public-api/datasets/zbnhmbbymd/files?version=1&folder_id=" +
+          folder,
+        {
+          signal: AbortSignal.timeout(1800),
+          cache: "no-store",
+          headers: { Accept: "application/vnd.mendeley-public-dataset.1+json" },
+        },
+      );
+      if (!res.ok) throw new Error("Source unavailable");
+      const records: unknown = await res.json();
+      if (!Array.isArray(records))
+        throw new Error("Incomplete source metadata");
+      state.trusted = new Set(
+        packs
+          .filter((p) =>
+            records.some(
+              (r) =>
+                r?.id === p.file && r.content_details?.sha256_hash === p.sha,
+            ),
+          )
+          .map((p) => p.file),
+      );
+      state.until = Date.now() + 3600000;
+    } catch {
+      state.until = Date.now() + 60000;
+    } finally {
+      state.pending = undefined;
+    }
+    return state.trusted;
+  })());
+}
+const pharmassist: Provider = {
+  resolve(identity, id) {
+    const pack = researchPhotos.find(
+      (p) => "pharmassist-" + p.asset === id && exactPack(identity, p),
+    );
+    return pack ? packPhoto(pack) : null;
+  },
+  async lookup(identity) {
+    const exact = researchPhotos.filter((p) => exactPack(identity, p));
+    if (!exact.length) return [];
+    const trusted = await verifiedFiles(exact[0].folder);
+    return exact.filter((p) => trusted.has(p.file)).map(packPhoto);
+  },
+};
+const providers = [commons, pharmassist];
+export function resolveReference(
+  identity: ReferenceIdentity,
+  id: string,
+): ReferencePhoto | null {
+  for (const provider of providers) {
+    const photo = provider.resolve(identity, id);
+    if (photo) return photo;
+  }
+  return null;
+}
 export async function lookupReferences(
   identity: ReferenceIdentity,
 ): Promise<ReferencePhoto[]> {
-  if (!matches(identity)) return [];
-  return (await checkSource()) ? [{ ...reference }] : [];
+  return (
+    await Promise.all(providers.map((provider) => provider.lookup(identity)))
+  ).flat();
 }

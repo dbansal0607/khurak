@@ -1,44 +1,42 @@
 "use client";
-import { useEffect, useState } from "react";
+import { ReminderDemo } from "./ReminderDemo";
+import { CaregiverPreferences } from "./CaregiverPreferences";
 import { Bell } from "lucide-react";
 import type { Card } from "@/lib/domain";
 import { ui } from "@/lib/ui-copy";
 import type { Language } from "@/lib/language";
-import {
-  upcomingReminders,
-  type Cadence,
-  type futureClocks,
-} from "@/lib/tracking";
+import { type Cadence, type futureClocks } from "@/lib/tracking";
 import type { useDoseJournal } from "./useDoseJournal";
 import styles from "./Wallet.module.css";
 
 type Props = {
   card: Card;
+  cardToken?: string;
   state: ReturnType<typeof useDoseJournal>;
   language: Language;
   clocks: ReturnType<typeof futureClocks>;
 };
 
-export function ReminderPanel({ card, state, language, clocks }: Props) {
+export function ReminderPanel({
+  card,
+  state,
+  language,
+  clocks,
+  cardToken,
+}: Props) {
   const t = ui(language);
-  const [demo, setDemo] = useState<number | null>(null);
-  useEffect(() => {
-    if (demo === null || demo >= 3) return;
-    const timer = setTimeout(() => setDemo(demo + 1), 1800);
-    return () => clearTimeout(timer);
-  }, [demo]);
-
   if (
     !card.medicines.some((m) =>
-      m.instructions.some((d) => d.section === "clock"),
+      m.instructions.some((d) => d.section === "clock" || !!d.reminderTime),
     )
   )
     return null;
   const { prefs, prefer } = state;
-  const events = upcomingReminders(clocks, prefs.cadence, state.now ?? 0).slice(
-    0,
-    4,
-  );
+  const events =
+    state.journal
+      ?.schedule(clocks, prefs.cadence, state.now ?? 0)
+      .slice(0, 4) ?? [];
+  const next = clocks[0];
   const fmt = new Intl.DateTimeFormat(language === "hi" ? "hi-IN" : "en-IN", {
     weekday: "short",
     hour: "2-digit",
@@ -56,6 +54,16 @@ export function ReminderPanel({ card, state, language, clocks }: Props) {
           "Keep this page open. Reminders follow the reviewed clock times on this device.",
         )}
       </p>
+      {next && state.now !== null && (
+        <p>
+          <strong>{fmt.format(next.at)}</strong> ·{" "}
+          {Math.max(0, Math.ceil((next.at - state.now) / 60000))}{" "}
+          {t("minutes remaining")} ·{" "}
+          {state.journal?.acknowledged(next.id)
+            ? t("Reminder acknowledged")
+            : t("Upcoming")}
+        </p>
+      )}
       <label>
         <input
           type="checkbox"
@@ -73,11 +81,11 @@ export function ReminderPanel({ card, state, language, clocks }: Props) {
               onChange={(e) => prefer({ cadence: e.target.value as Cadence })}
             >
               <option value="at">{t("At the dose time")}</option>
-              <option value="five">
-                {t("5 minutes before and at dose time")}
+              <option value="advance45">
+                {t("Every 15 minutes from 45 minutes before the dose")}
               </option>
               <option value="quarter">
-                {t("15, 10, 5 minutes before and at dose time")}
+                {t("15 minutes before and at dose time")}
               </option>
             </select>
           </label>
@@ -91,6 +99,16 @@ export function ReminderPanel({ card, state, language, clocks }: Props) {
               ? t("Turn off device notifications")
               : t("Enable device notifications")}
           </button>
+          <small>
+            {t("Device notifications")} ·{" "}
+            {typeof Notification === "undefined"
+              ? t("Unavailable")
+              : Notification.permission === "granted"
+                ? t("Permission granted")
+                : Notification.permission === "denied"
+                  ? t("Permission denied")
+                  : t("Permission not granted")}
+          </small>
           {state.notice && <p role="status">{state.notice}</p>}
           <h4>{t("Upcoming reminders")}</h4>
           {events.length ? (
@@ -107,29 +125,16 @@ export function ReminderPanel({ card, state, language, clocks }: Props) {
           )}
         </>
       )}
-      <details
-        onToggle={(e) => {
-          if (!e.currentTarget.open) setDemo(null);
-        }}
-      >
-        <summary>{t("Try a reminder demonstration")}</summary>
-        <p>
-          {t(
-            "A fictional 14:00 dose, fast-forwarded. Your records and settings stay private.",
-          )}
-        </p>
-        <button
-          className="secondary"
-          onClick={() => setDemo(demo !== null && demo < 3 ? null : 0)}
-        >
-          {demo !== null && demo < 3 ? t("Stop demo") : t("Play demo")}
-        </button>
-        {demo !== null && (
-          <p role="status">
-            {t("Demo reminder")} · {["13:45", "13:50", "13:55", "14:00"][demo]}
-          </p>
-        )}
-      </details>
+      {cardToken && (
+        <CaregiverPreferences
+          cardToken={cardToken}
+          active={prefs.enabled && prefs.cadence === "advance45"}
+          pair={state.journal?.pair() ?? null}
+          onPair={state.pairWith}
+          language={language}
+        />
+      )}
+      <ReminderDemo language={language} />
     </section>
   );
 }

@@ -24,7 +24,7 @@ CHECK opens the first flagged package and offers direct timing and quantity corr
 
 1. **BOLO.** Select Hindi, English or Hinglish. For a repeatable example, choose **Use a sample → Exact times & different doses** in English. For a custom fictional example try `Zedara one tablet at 08:30 and half a tablet at 20:15 after food for five days`. Optional contacts identify the recipient and callback.
 2. **CHECK.** Compare each numbered row with the fictional prescription and package. Expand a row to edit an occurrence, inspect the quoted source or record a correction reason. Open the patient preview to read or listen. Use the chips for routine edits. A single **Confirm reviewed** affirms the batch against the prescription and packages and publishes the current revision.
-3. **BHEJO.** Print matching package labels or a separate A4 medicine timetable with paper tracking boxes. Use **Open card** or **Copy link** locally. On a public HTTPS deployment, **Send on WhatsApp** opens a prepared message to the selected recipient. The signed-in WhatsApp user presses Send. Entering a callback number does not change the sender.
+3. **BHEJO.** Print matching package labels or a weekly A4 activity tracker with dated paper boxes. Use **Open card** or **Copy link** locally. On a public HTTPS deployment, **Send on WhatsApp** opens a prepared message to the selected recipient. The signed-in WhatsApp user presses Send. Entering a callback number does not change the sender.
 4. **DAWAI CARD.** Each medicine has one wallet card showing its number, shape, verified name and each reviewed dose. Tick a particular occurrence to record it for today. The card shows the self-reported time and appreciation. Untick it to correct the entry.
 
 ## Why voice-first?
@@ -41,11 +41,11 @@ Windows Wispr Flow inserts dictated text into the focused instructions field thr
 
 BOLO remembers the interface, dictation and patient language preferences separately. Hindi is the default. English and Roman-script Hinglish are available across the workflow. Medicine names, strengths and amounts stay as reviewed. Confirm free-text directions in the patient’s language during CHECK. The shared player offers pause, resume and stop and waits for matching voices to load. Narration selects an installed English voice for English and a Hindi voice for Hindi or Hinglish. Speech availability and pronunciation depend on the device. Instructions remain readable without audio or JavaScript.
 
-Exact-clock doses support opt-in reminders at the dose time or at selected intervals beforehand. Keep the patient page open. Device notifications need separate permission and browser support. A fast demonstration uses an independent fictional timeline. General periods and PRN instructions never acquire invented clock times. Completion and preferences stay in the current browser. The pharmacist and other devices cannot see them. Mobile suspension can prevent an alert.
+Patients choose due-time reminders, 15 minutes ahead plus due time, or 45/30/15 minutes ahead plus due time. Acknowledge, snooze or mark each occurrence taken from the open card. A private caregiver inbox can display one unacknowledged T−15 alert after both people opt in. The caregiver sees the due time and reminder status. Mobile suspension can prevent an alert. [Reminder behavior and delivery limits](docs/REMINDERS.md)
 
 ## Package photos
 
-CHECK looks for permitted reference photographs using the reviewed brand, explicit strength and formulation. Confirm the suggested photo only after comparing the actual package. Unknown products show an unavailable state. An optional camera or file upload stores a small WebP with the reviewed package in the same persistent database. Patients see the origin and credit on their card. [Photo catalog and licensing](docs/REFERENCE_IMAGES.md)
+CHECK looks for permitted reference photographs using the reviewed brand, explicit strength and formulation. Confirm the suggested photo only after comparing the actual package. The catalog has four photos across Dolo 650 mg, Ciplar 10 mg and Favipill 800 mg tablets. Telma 40 and Thyronorm show the optional fallback. An optional camera or file upload stores a small WebP with the reviewed package in the same persistent database. Patients see the origin and credit on their card. [Photo catalog and licensing](docs/REFERENCE_IMAGES.md)
 
 ## Technology and architecture
 
@@ -91,12 +91,12 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The November 30 release passed 34 unit and integration tests, 12 production Chrome journeys, strict TypeScript, lint and a production build. The three-medicine test needs a single **Confirm reviewed** click from CHECK. The browser suite also covers actual-package file selection, replacement and removal, a licensed reference, language persistence, microphone events, a print PDF, reduced motion and a 360px patient wallet. CI exercises both keyless Compose startup forms and confirms the same card and uploaded image survive container recreation. [GitHub Actions](https://github.com/dbansal0607/khurak/actions)
+See the [V2 acceptance record](docs/RELEASE_VERIFICATION.md) for test totals, print output and delivery evidence. The three-medicine test needs a single **Confirm reviewed** click from CHECK. The browser suite also covers actual-package file selection, replacement and removal, a licensed reference, language persistence, microphone events, a print PDF, reduced motion and a 360px patient wallet. CI exercises both keyless Compose startup forms and confirms the same card and uploaded image survive container recreation. [GitHub Actions](https://github.com/dbansal0607/khurak/actions)
 
 ## Submission and scope
 
 [Release verification and remaining device checks](docs/RELEASE_VERIFICATION.md)
 
-[Public source](https://github.com/dbansal0607/khurak) · [Nine-page pitch deck](submission/Khurak-pitch.pdf) · [Recording and submission checklist](docs/SUBMISSION_CHECKLIST.md). The current delivery is local Docker and GitHub. The public app URL and three-minute video are pending.
+[Public source](https://github.com/dbansal0607/khurak) · [Pitch deck PDF](submission/Khurak-pitch.pdf) · [Recording and submission checklist](docs/SUBMISSION_CHECKLIST.md). The current delivery is local Docker and GitHub. The public app URL and three-minute video are pending.
 
 Use fictional instructions and dummy packages. The workflow records a simulated reviewer assertion. It cannot establish professional qualifications, clinical accuracy or ingestion. See the [official WhatsApp automation assessment](docs/PRODUCT_FLOW.md#whatsapp-integration-decision) for templates, consent, infrastructure and costs. Round 3 candidates include independently approved WhatsApp Business integration, background delivery, further language packs and a native Android application.

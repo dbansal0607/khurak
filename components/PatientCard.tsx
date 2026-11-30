@@ -88,11 +88,13 @@ export function PatientCard({
   preview = false,
   cloudToken,
   trackingId,
+  cardToken,
 }: {
   card: Card;
   preview?: boolean;
   cloudToken?: string;
   trackingId?: string;
+  cardToken?: string;
 }) {
   const language = languageOf(card.locale);
   const t = ui(language);
@@ -167,9 +169,45 @@ export function PatientCard({
           {state.alerts.map((r) => {
             const m = card.medicines.find((v) => v.number === r.number)!;
             return (
-              <p key={r.id}>
-                {m.name} · {m.instructions[r.index].time}
-              </p>
+              <div key={r.id}>
+                <p>
+                  {m.name} ·{" "}
+                  {patientDate(r.at, language, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}{" "}
+                  · {r.offset === 0 ? t("Dose due") : t("Upcoming")}
+                </p>
+                <div className="share-actions">
+                  {r.offset !== 0 && (
+                    <>
+                      <button
+                        className="secondary"
+                        onClick={() => state.acknowledge(r)}
+                      >
+                        {t("Acknowledge reminder")}
+                      </button>
+                      <button
+                        className="secondary"
+                        onClick={() => state.snooze(r)}
+                      >
+                        {t("Snooze 15 minutes")}
+                      </button>
+                    </>
+                  )}
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      if (state.take(r)) setCelebration(r.id);
+                    }}
+                  >
+                    {t("Mark dose taken")}
+                  </button>
+                  <a href={"#dose-" + r.number + "-" + r.index}>
+                    {t("Open dose on card")}
+                  </a>
+                </div>
+              </div>
             );
           })}
           <button type="button" className="secondary" onClick={state.dismiss}>
@@ -242,7 +280,11 @@ export function PatientCard({
                     ? t("No entry yet today")
                     : t("Reviewed schedule");
               return (
-                <div key={i} className={"dose-card " + styles.dose}>
+                <div
+                  key={i}
+                  id={"dose-" + m.number + "-" + i}
+                  className={"dose-card " + styles.dose}
+                >
                   <div className={styles.doseHead}>
                     <strong>
                       <Icon aria-hidden="true" />
@@ -363,6 +405,7 @@ export function PatientCard({
             state={state}
             language={language}
             clocks={clocks}
+            cardToken={cardToken}
           />
           <p className={styles.privacy}>
             {journal.persistent

@@ -1,15 +1,126 @@
 export const messages = {
-"Dose":["खुराक","Khurak"],
-"Not specified":["नहीं बताया गया","Nahi bataya gaya"],
-"Optional reminder time":["वैकल्पिक अनुस्मारक समय","Vaikalpik reminder samay"],
-"Course start and tracking":["कोर्स की शुरुआत और रिकॉर्ड","Course ki shuruaat aur record"],
-"Confirmed course start date":["पुष्ट शुरुआत की तारीख","Pusht shuruaat ki tareekh"],
-"Use the start date agreed with the patient. Leave it blank when unknown.":["मरीज़ से पुष्टि की हुई तारीख चुनें। पता न हो तो खाली छोड़ें।","Patient se pusht tareekh chunein. Pata na ho to khaali chhodein."],
-"Edit schedule and other fields":["समय-सारणी और बाकी विवरण बदलें","Schedule aur baaki jaankaari badlein"],
-"Confirm image":["तस्वीर की पुष्टि करें","Photo confirm karein"],
-"Choose another":["दूसरी तस्वीर चुनें","Doosri photo chunein"],
-"Skip this image":["यह तस्वीर छोड़ें","Yeh photo chhodein"],
-"Photo unavailable":["तस्वीर उपलब्ध नहीं","Photo uplabdh nahi"],
+  "Caregiver alerts": ["देखभालकर्ता सूचनाएँ", "Caregiver alerts"],
+  "At 15 minutes before a dose, a caregiver can see an unacknowledged reminder in their private inbox while your card is open.":
+    [
+      "आपका कार्ड खुला हो तो खुराक से 15 मिनट पहले देखभालकर्ता अपने निजी इनबॉक्स में अपुष्ट रिमाइंडर देख सकते हैं।",
+      "Card khula ho to dose se 15 minute pehle caregiver apne private inbox mein unacknowledged reminder dekh sakte hain.",
+    ],
+  "Caregiver accepted": [
+    "देखभालकर्ता ने स्वीकार किया",
+    "Caregiver ne sweekar kiya",
+  ],
+  "Waiting for caregiver consent": [
+    "देखभालकर्ता की सहमति की प्रतीक्षा",
+    "Caregiver ki sahmati ka intezaar",
+  ],
+  "Give this private invitation to your caregiver": [
+    "यह निजी निमंत्रण अपने देखभालकर्ता को दें",
+    "Yeh private invitation apne caregiver ko dein",
+  ],
+  "Displayed in caregiver inbox": [
+    "देखभालकर्ता के इनबॉक्स में दिखा",
+    "Caregiver inbox mein dikha",
+  ],
+  "Alert cancelled": ["सूचना रद्द", "Alert radd"],
+  "Caregiver alert requested": [
+    "देखभालकर्ता की सूचना का अनुरोध दर्ज",
+    "Caregiver alert ka anurodh darj",
+  ],
+  "Disconnect caregiver": ["देखभालकर्ता को हटाएँ", "Caregiver hataayein"],
+  "Use the 45-minute reminder sequence to enable caregiver alerts.": [
+    "इन सूचनाओं के लिए 45 मिनट का क्रम चुनें।",
+    "Caregiver alerts ke liye 45 minute ka kram chunein.",
+  ],
+  "Caregiver name or contact (optional, on this device)": [
+    "देखभालकर्ता का नाम या संपर्क (वैकल्पिक, इस डिवाइस पर)",
+    "Caregiver ka naam ya contact (optional, is device par)",
+  ],
+  "I agree to share the due time and unacknowledged status with my chosen caregiver.":
+    [
+      "मैं अपने चुने देखभालकर्ता से तय समय और अपुष्ट रिमाइंडर की स्थिति साझा करने को सहमत हूँ।",
+      "Main apne chune caregiver se tay samay aur unacknowledged reminder status share karne ko sehmat hoon.",
+    ],
+  "Create private invitation": [
+    "निजी निमंत्रण बनाएँ",
+    "Private invitation banaayein",
+  ],
+  "Caregiver connection unavailable. Try again.": [
+    "देखभालकर्ता से कनेक्शन उपलब्ध नहीं। फिर कोशिश करें।",
+    "Caregiver connection nahi mila. Phir koshish karein.",
+  ],
+  "Caregiver inbox": ["देखभालकर्ता का इनबॉक्स", "Caregiver inbox"],
+  "Open your private caregiver invitation.": [
+    "देखभालकर्ता का निजी निमंत्रण खोलें।",
+    "Apna private caregiver invitation kholein.",
+  ],
+  "Keep this inbox open for updates.": [
+    "सूचनाओं के लिए इनबॉक्स खुला रखें।",
+    "Updates ke liye inbox khula rakhein.",
+  ],
+  "No upcoming caregiver alerts.": [
+    "आगामी सूचनाएँ नहीं हैं।",
+    "Aane waale alerts nahi hain.",
+  ],
+  "A scheduled dose is due at": ["खुराक का तय समय है", "Dose ka tay samay hai"],
+  "The upcoming reminder was unacknowledged. Please check in if appropriate.": [
+    "आगामी रिमाइंडर की पुष्टि नहीं हुई थी। ज़रूरत लगे तो बात करें।",
+    "Aane waale reminder ki pushti nahi hui thi. Zaroorat lage to baat karein.",
+  ],
+  "I agree to receive upcoming reminder alerts in this inbox.": [
+    "मैं इस इनबॉक्स में रिमाइंडर सूचनाएँ लेने को सहमत हूँ।",
+    "Main is inbox mein reminder alerts lene ko sehmat hoon.",
+  ],
+  "Accept invitation": ["निमंत्रण स्वीकारें", "Invitation sweekar karein"],
+  "minutes remaining": ["मिनट शेष", "minute baaki"],
+  "Reminder acknowledged": ["रिमाइंडर देखा गया", "Reminder dekh liya"],
+  Upcoming: ["आगामी", "Aane waali"],
+  "Dose due": ["खुराक का समय", "Dose ka samay"],
+  "Acknowledge reminder": ["रिमाइंडर देखा", "Reminder dekh liya"],
+  "Snooze 15 minutes": [
+    "15 मिनट बाद याद दिलाएँ",
+    "15 minute baad yaad dilaayein",
+  ],
+  "Mark dose taken": ["खुराक ली दर्ज करें", "Dose li darj karein"],
+  "Open dose on card": ["कार्ड पर खुराक देखें", "Card par dose dekhein"],
+  "Every 15 minutes from 45 minutes before the dose": [
+    "खुराक से 45 मिनट पहले से हर 15 मिनट पर",
+    "Dose se 45 minute pehle se har 15 minute par",
+  ],
+  "15 minutes before and at dose time": [
+    "15 मिनट पहले और खुराक के समय",
+    "15 minute pehle aur dose ke samay",
+  ],
+  "Device notifications": ["डिवाइस सूचनाएँ", "Device notifications"],
+  Unavailable: ["अनुपलब्ध", "Uplabdh nahi"],
+  "Permission granted": ["अनुमति है", "Anumati hai"],
+  "Permission denied": ["अनुमति अस्वीकृत", "Anumati nahi di"],
+  "Permission not granted": ["अनुमति नहीं दी गई", "Anumati nahi mili"],
+  Dose: ["खुराक", "Khurak"],
+  "Not specified": ["नहीं बताया गया", "Nahi bataya gaya"],
+  "Optional reminder time": [
+    "वैकल्पिक अनुस्मारक समय",
+    "Vaikalpik reminder samay",
+  ],
+  "Course start and tracking": [
+    "कोर्स की शुरुआत और रिकॉर्ड",
+    "Course ki shuruaat aur record",
+  ],
+  "Confirmed course start date": [
+    "पुष्ट शुरुआत की तारीख",
+    "Pusht shuruaat ki tareekh",
+  ],
+  "Use the start date agreed with the patient. Leave it blank when unknown.": [
+    "मरीज़ से पुष्टि की हुई तारीख चुनें। पता न हो तो खाली छोड़ें।",
+    "Patient se pusht tareekh chunein. Pata na ho to khaali chhodein.",
+  ],
+  "Edit schedule and other fields": [
+    "समय-सारणी और बाकी विवरण बदलें",
+    "Schedule aur baaki jaankaari badlein",
+  ],
+  "Confirm image": ["तस्वीर की पुष्टि करें", "Photo confirm karein"],
+  "Choose another": ["दूसरी तस्वीर चुनें", "Doosri photo chunein"],
+  "Skip this image": ["यह तस्वीर छोड़ें", "Yeh photo chhodein"],
+  "Photo unavailable": ["तस्वीर उपलब्ध नहीं", "Photo uplabdh nahi"],
   "": [" बजे", " baje"],
   "15, 10, 5 minutes before and at dose time": [
     "15, 10, 5 मिनट पहले और तय समय पर",

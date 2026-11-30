@@ -1,13 +1,15 @@
 "use client";
 import { useCallback, useEffect, useReducer, useState } from "react";
 import type { Card, PatientMedicine } from "@/lib/domain";
+import { caregiverRequest, type PatientPair } from "@/lib/caregiver-client";
 import { pick, type Language } from "@/lib/language";
 import {
   defaultPreferences,
   futureClocks,
   occurrenceId,
-  PatientJournal,
   upcomingReminders,
+  PatientJournal,
+  type Scheduled,
   withinTrackingWindow,
   type Preferences,
   type Reminder,
@@ -61,61 +63,127 @@ export function useDoseJournal(
       return;
     }
     const prefs = journal.preferences();
+    const deliveryWindowStart = start - 5000;
     const clocks = prefs.enabled
-      ? futureClocks(card, start).filter((c) => !journal.taken(c.id))
+      ? futureClocks(card, deliveryWindowStart).filter(
+          (c) => !journal.taken(c.id),
+        )
       : [];
-    const upcoming = upcomingReminders(clocks, prefs.cadence, start);
+    const upcoming = journal
+      .schedule(clocks, prefs.cadence, deliveryWindowStart)
+      .filter((r) => !journal.wasDisplayed(r));
+    const care =
+      journal.pair() && prefs.enabled && prefs.cadence === "advance45"
+        ? upcomingReminders(clocks, "quarter", start).filter(
+            (r) => r.offset === 15 && !journal.acknowledged(r.id),
+          )
+        : [];
     // Only schedule the next wake-up. On resume, skip alerts whose delivery window has passed.
     const next = Math.min(
       upcoming[0]?.alarm ?? Infinity,
+      care[0]?.alarm ?? Infinity,
       start + 60000,
       card.expiresAt,
     );
-    const timer = window.setTimeout(
-      () => {
-        const at = Date.now();
-        const delivered = upcoming.filter(
-          (r) => r.alarm === next && journal.claimReminder(r, at),
-        );
-        if (delivered.length) {
-          setAlerts(delivered);
-          if (journal.preferences().notifications) {
-            try {
-              if (
-                typeof Notification === "undefined" ||
-                Notification.permission !== "granted"
-              )
-                throw new Error();
-              new Notification("Khurak", {
-                body: pick(
-                  language,
-                  "Open your card to see your reminder.",
-                  "अनुस्मारक देखने के लिए अपना कार्ड खोलें।",
-                  "Reminder dekhne ke liye apna card kholein.",
-                ),
-                tag: "khurak-" + trackingId + "-" + next,
-              });
-            } catch {
-              journal.setPreferences({
-                ...journal.preferences(),
-                notifications: false,
-              });
-              setNotice(
-                pick(
-                  language,
-                  "Device notifications are unavailable. In-app reminders are on.",
-                  "डिवाइस सूचनाएँ उपलब्ध नहीं हैं। कार्ड पर अनुस्मारक चालू हैं।",
-                  "Device notifications nahi mil rahi hain. Card par reminders chalu hain.",
-                ),
-              );
-            }
+    let disposed = false;
+    async function wake() {
+      if (!journal || disposed) return;
+      const book = journal;
+      const at = Date.now();
+      const claim = () =>
+        disposed
+          ? []
+          : upcoming.filter(
+              (r) => r.alarm === next && book.claimReminder(r, at),
+            );
+      const delivered =
+        upcoming.some((r) => r.alarm === next) && navigator.locks
+          ? await navigator.locks.request(
+              "khurak-reminder-" + trackingId,
+              claim,
+            )
+          : claim();
+      if (disposed) return;
+      const pair = journal.pair();
+      if (
+        pair &&
+        journal.preferences().enabled &&
+        journal.preferences().cadence === "advance45"
+      ) {
+        for (const event of care.filter(
+          (r) => r.alarm === next && at - r.alarm <= 30000,
+        )) {
+          if (journal.acknowledged(event.id) || journal.taken(event.id))
+            continue;
+          void caregiverRequest({
+            action: "request",
+            admin: pair.admin,
+            id: event.id,
+            due: event.at,
+            zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            unacknowledged: true,
+          }).catch(() => {});
+        }
+      }
+      if (delivered.length) {
+        setAlerts(delivered);
+        if (journal.preferences().notifications) {
+          try {
+            if (
+              typeof Notification === "undefined" ||
+              Notification.permission !== "granted"
+            )
+              throw new Error();
+            const time = new Date(delivered[0].at).toLocaleTimeString(
+              language === "hi" ? "hi-IN" : "en-IN",
+              { hour: "2-digit", minute: "2-digit" },
+            );
+            const shown = new Notification("Khurak", {
+              body: pick(
+                language,
+                "A scheduled dose is due at " +
+                  time +
+                  ". Open your verified card.",
+                "खुराक का समय " + time + " है। अपना जाँचा हुआ कार्ड देखें।",
+                "Aapki dawai ka time " +
+                  time +
+                  " hai. Apna verified card dekhein.",
+              ),
+              tag: "khurak-" + trackingId + "-" + next,
+            });
+            shown.onclick = () => {
+              window.focus();
+              document
+                .getElementById(
+                  "dose-" + delivered[0].number + "-" + delivered[0].index,
+                )
+                ?.scrollIntoView();
+            };
+          } catch {
+            journal.setPreferences({
+              ...journal.preferences(),
+              notifications: false,
+            });
+            setNotice(
+              pick(
+                language,
+                "Device notifications are unavailable. In-app reminders are on.",
+                "डिवाइस सूचनाएँ उपलब्ध नहीं हैं। कार्ड पर अनुस्मारक चालू हैं।",
+                "Device notifications nahi mil rahi hain. Card par reminders chalu hain.",
+              ),
+            );
           }
         }
-        refresh();
-      },
-      Math.max(1, next - start),
-    );
-    return () => window.clearTimeout(timer);
+      }
+      refresh();
+    }
+    const timer =
+      next > start ? window.setTimeout(wake, next - start) : undefined;
+    if (next <= start) void wake();
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+    };
   }, [card, journal, language, refresh, trackingId, version]);
 
   const prefs = journal?.preferences() ?? defaultPreferences;
@@ -125,6 +193,24 @@ export function useDoseJournal(
     if (!next.enabled) {
       next.notifications = false;
       setAlerts([]);
+    }
+    if ((!next.enabled || next.cadence !== "advance45") && journal.pair()) {
+      const active = journal.pair()!;
+      void caregiverRequest({ action: "revoke", key: active.admin })
+        .then(() => {
+          if (journal.pair()?.admin === active.admin) journal.setPair(null);
+          refresh();
+        })
+        .catch(() =>
+          setNotice(
+            pick(
+              language,
+              "Caregiver inbox could not be disconnected. Retry Disconnect caregiver.",
+              "देखभालकर्ता का इनबॉक्स अलग नहीं हुआ। दोबारा कोशिश करें।",
+              "Caregiver inbox disconnect nahi hua. Dobara koshish karein.",
+            ),
+          ),
+        );
     }
     journal.setPreferences(next);
     setNotice("");
@@ -149,7 +235,42 @@ export function useDoseJournal(
       else journal.undo(id);
     }
     refresh();
+    if (recorded) clearCare(id);
     return recorded;
+  }
+  function clearCare(id: string) {
+    const pair = journal?.pair();
+    if (pair)
+      void caregiverRequest({ action: "clear", admin: pair.admin, id }).catch(
+        () => {},
+      );
+  }
+  function acknowledge(d: Scheduled) {
+    journal?.acknowledge(d.id);
+    clearCare(d.id);
+    setAlerts((prev) => prev.filter((r) => r.id !== d.id));
+    refresh();
+  }
+  function snooze(d: Scheduled) {
+    journal?.snooze(d, Date.now());
+    setAlerts((prev) => prev.filter((r) => r.id !== d.id));
+    refresh();
+  }
+  function take(d: Scheduled) {
+    if (
+      journal &&
+      Date.now() < card.expiresAt &&
+      journal.mark(d.id, Date.now())
+    ) {
+      clearCare(d.id);
+      refresh();
+      return true;
+    }
+    return false;
+  }
+  function pairWith(p: PatientPair | null) {
+    journal?.setPair(p);
+    refresh();
   }
   async function toggleNotifications() {
     if (!journal?.preferences().enabled) return;
@@ -184,11 +305,15 @@ export function useDoseJournal(
     prefer,
     mark,
     toggleNotifications,
+    acknowledge,
+    snooze,
+    take,
+    pairWith,
     notice,
     alerts: prefs.enabled
       ? alerts.filter(
           (r) =>
-            !journal?.taken(r.id) && now !== null && now - r.alarm < 5 * 60000,
+            journal?.eligible(r) && now !== null && now - r.alarm < 5 * 60000,
         )
       : [],
     dismiss: () => setAlerts([]),

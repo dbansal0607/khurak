@@ -39,6 +39,8 @@ One libSQL repository serves the local SQLite file and remote Turso primary. Its
 |---|---|
 | `drafts` | `id` primary key, owner capability digest, revision, indexed expiry and private JSON including sign-off |
 | `cards` | 256-bit random base64url token as primary key, unique source draft ID, indexed expiry and immutable public JSON |
+| `care_pairs` | Hashed admin, invitation and reader capabilities, associated card and expiry. Acceptance consumes the invitation. |
+| `care_events` | Pair and occurrence form the primary key, with due epoch, requested/displayed/cancelled state and expiry. |
 | `buckets` | Windowed quota key, charged units, indexed expiry |
 
 Drafts expire seven days from creation. Cards expire seven days from publication independently of drafts. Opening, saving, verifying, printing and replaying do not extend either clock. The server filters by expiry at access time and periodically purges expired rows during database access. The card token is held in storage so a publisher can recover the same URL after a lost response. Database access grants access to those URLs.
@@ -53,6 +55,8 @@ Editor mutation requests use JSON from the configured app origin, with a 64 KiB 
 | GET d | Return the private, unexpired draft to its owner. |
 | PATCH d | Exactly `{revision, transcript, language?}` or `{revision, review}`. Replacing the transcript discards extraction and sign-off. A saved review returns to NEEDS_REVIEW. Published drafts cannot be edited. |
 | POST d/extract | `{revision, mode:"demo" | "local" | "gemini"}`. DRAFT only. A validated result enters NEEDS_REVIEW. Unavailable providers and unknown fixtures preserve the original input. |
+| POST d/confirm | Current revision, checked review and explicit assertion. Validates and publishes the frozen batch in one revision-guarded write. |
+| POST /api/caregiver | Same-origin JSON. Actions are invite, accept, status, request, clear, inbox, receipt and revoke. Each uses its designated capability. Responses are private and uncached. |
 | POST d/verify | `{revision, assertedDemoReview:true}`. Require the saved review to pass every current rule and persist the approved preview. |
 | POST d/publish | `{revision}`. Recheck the matching verified review and atomically write the card and updated draft using the same guarded revision. Exactly one token per source draft. Authorized retries recover that token. |
 | GET /c/{token} | Server-rendered public HTML for an unexpired card. Unknown and expired tokens produce the same unavailable page. |
@@ -63,4 +67,4 @@ Editor errors use `{error:{code,message}}`. Return 400 for invalid JSON or shape
 
 ## Device-local journal
 
-There is no completion or reminder HTTP endpoint. New cards include `createdAt` and each medicine’s `days` beside its public instructions. The patient route supplies a separate pseudonymous storage key derived from the bearer token. Browser storage is scoped by expiry, that key, local calendar date, medicine number and occurrence index. Checkmarks store timestamps. Preferences store opt-in, cadence and notification permission choice. Private editor previews and older cards have no active journal controls.
+Completion stays on the device. The caregiver endpoint receives a minimal upcoming event or cancellation only after pairing. New cards include `createdAt` and each medicine’s `days` beside its public instructions. The patient route supplies a separate pseudonymous storage key derived from the bearer token. Browser storage is scoped by expiry, that key, local calendar date, medicine number and occurrence index. Checkmarks store timestamps. Preferences store opt-in, cadence and notification permission choice. The same journal holds acknowledgement, snooze deadlines and alert receipt keys. [Timing and state transitions](REMINDERS.md) Private editor previews and older cards have no active journal controls.

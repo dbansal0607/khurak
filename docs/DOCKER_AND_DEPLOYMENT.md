@@ -50,3 +50,7 @@ Begin without a service worker. Test menu install, standalone relaunch, back nav
 The team selected local Docker and GitHub for this revision. Render and Turso configuration is provided for a later deployment. The WhatsApp action stays disabled for a local link. Cross-device delivery and physical handset audio require a separate rehearsal. Neither local engine startup nor a passing CI build establishes that a public app is running.
 
 Small uploaded package photos share the SQLite volume or configured Turso database. The server caps each encoded WebP at 32 KiB and all stored photo bytes at 16 MiB. Full capacity leaves the no-photo handoff available. Expired photos are removed during normal database access. The deployment needs persistent database storage for cross-device uploads. Reference assets, their credits and catalog coverage are described in [Reference images](REFERENCE_IMAGES.md).
+
+## V2 storage and reminder delivery
+
+The image ships the licensed reference WebPs under `public/references`. Optional uploads, caregiver pairs and minimal event records use the same SQLite volume or configured libSQL database. Initialize the schema by starting the service normally. Opening a patient card and caregiver inbox on the same reachable origin enables foreground alerts. Public hosting, a scheduler, a push service and WhatsApp credentials are outside the local deployment. [Channel assessment](REMINDERS.md)

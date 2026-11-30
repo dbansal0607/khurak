@@ -29,3 +29,7 @@ The integrated repair measures one approval action on CHECK for three uncomplica
 ## Before November 30 at 23:59 IST
 
 The team selected local Docker and GitHub. If a public handoff is later authorized, connect the hosted app to persistent storage and verify a seven-day link on the second device. Record an audible demonstration on the target phone, check the dummy package labels and finish the ≤3-minute video before submission. [Submission checklist](SUBMISSION_CHECKLIST.md)
+
+## V2 delivery
+
+The release adds a revision-checked confirmation request and weekly A4 paper trackers. The second batch expands exact photo coverage, adds patient awareness and snooze state, and connects consenting caregivers to a private foreground inbox. The demo remains independent of real events. [Acceptance record](RELEASE_VERIFICATION.md) · [Provider attribution](REFERENCE_IMAGES.md) · [Reminder contracts](REMINDERS.md)

@@ -13,16 +13,21 @@ flowchart TD
   L --> R
   G --> R
   R --> F["Exact licensed package reference or optional actual photo"]
+  F --> S["Commons or Pharmassist · pinned file revisions"]
   F --> V
   R --> V["Server verifies current review and freezes patient wording"]
   V --> DB[("SQLite volume or optional Turso")]
   DB --> P["Atomic publication · anonymous seven-day URL"]
-  P --> H["BHEJO · labels or A4 medicine timetable"]
+  P --> H["BHEJO · labels or weekly A4 activity tracker"]
   H --> W["Manual WhatsApp handoff on public HTTPS"]
   P --> C["Patient wallet · one card per package"]
   C --> A["Installed voice / optional Sarvam"]
   C --> J["Device-local dose journal"]
-  J --> T["Opt-in exact-clock reminders while open"]
+  J --> T["Opt-in reminders for a verified exact time"]
+  T --> K["T−15 · signed-in capability and two-party consent"]
+  K --> E[("SQLite/libSQL · one alert per pair and occurrence")]
+  E --> I["Visible caregiver inbox"]
+  I --> E
 ```
 
 | Boundary | Implementation |

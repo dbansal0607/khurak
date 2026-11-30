@@ -147,7 +147,7 @@ test("published Hindi wallet matches its label, supports completion, opt-in remi
   await phone.getByText("अनुस्मारक का डेमो देखें").click();
   await phone.getByRole("button", { name: "डेमो चलाएँ" }).click();
   await expect(
-    phone.getByRole("status").filter({ hasText: "13:45" }),
+    phone.getByRole("status").filter({ hasText: "13:15" }),
   ).toBeVisible();
   await expect(checks.first()).not.toBeChecked();
   await phone.getByRole("button", { name: "डेमो रोकें" }).click();
@@ -354,18 +354,40 @@ test("three unflagged medicines need one CHECK action and retain independent lan
     3,
   );
   await page.reload();
-  const confirm=page.getByRole("button",{name:"Confirm reviewed"});
+  const confirm = page.getByRole("button", { name: "Confirm reviewed" });
   await expect(confirm).toBeEnabled();
-  const writes:string[]=[];
-  page.on("request",r=>{if(r.url().includes("/api/drafts/")&&r.method()!=="GET")writes.push(new URL(r.url()).pathname.split("/").pop()!);});
-  await page.evaluate(()=>{sessionStorage.setItem("qa-review-clicks","0");document.addEventListener("click",()=>sessionStorage.setItem("qa-review-clicks",String(Number(sessionStorage.getItem("qa-review-clicks"))+1)),true);});
-  const started=performance.now();
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/drafts/") && r.method() !== "GET")
+      writes.push(new URL(r.url()).pathname.split("/").pop()!);
+  });
+  await page.evaluate(() => {
+    sessionStorage.setItem("qa-review-clicks", "0");
+    document.addEventListener(
+      "click",
+      () =>
+        sessionStorage.setItem(
+          "qa-review-clicks",
+          String(Number(sessionStorage.getItem("qa-review-clicks")) + 1),
+        ),
+      true,
+    );
+  });
+  const started = performance.now();
   await confirm.click();
   await expect(page).toHaveURL(/\/bhejo\//);
   expect(writes).toEqual(["confirm"]);
-  const clicks=await page.evaluate(()=>Number(sessionStorage.getItem("qa-review-clicks")));
+  const clicks = await page.evaluate(() =>
+    Number(sessionStorage.getItem("qa-review-clicks")),
+  );
   expect(clicks).toBe(1);
-  console.log("CHECK benchmark: "+clicks+" click, "+Math.round(performance.now()-started)+" ms from enabled approval to BHEJO (automated).");
+  console.log(
+    "CHECK benchmark: " +
+      clicks +
+      " click, " +
+      Math.round(performance.now() - started) +
+      " ms from enabled approval to BHEJO (automated).",
+  );
   const url = await page.locator("input[readonly]").inputValue();
   await page.goto(url);
   await expect(page.getByLabel("Maine dawai le li")).toHaveCount(3);
@@ -373,4 +395,69 @@ test("three unflagged medicines need one CHECK action and retain independent lan
   await expect(
     page.getByRole("button", { name: "Print medicine labels" }),
   ).toBeVisible();
+});
+test("denied notifications leave the live timeline usable through snooze, acknowledgement and the due reminder", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = baseURL!;
+  async function write(path: string, data: unknown) {
+    const r = await page.request.post("/api/drafts" + path, {
+      headers: { origin },
+      data,
+    });
+    expect(r.ok(), await r.text()).toBeTruthy();
+    return r.json();
+  }
+  let d = await write("", {
+    transcript: "Telma one tablet at 14:00",
+    language: "en",
+  });
+  const path = "/" + d.id;
+  d = await write(path + "/extract", { revision: d.revision, mode: "local" });
+  d.review.rows[0].matched = true;
+  d = await write(path + "/confirm", {
+    review: d.review,
+    revision: d.revision,
+    assertedDemoReview: true,
+  });
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(13, 14, 55, 0);
+  await page.clock.install({ time: tomorrow });
+  await page.clock.pauseAt(tomorrow.getTime() + 100);
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "Notification", {
+      value: { permission: "denied" },
+    }),
+  );
+  await page.goto("/c/" + d.cardToken);
+  await page.getByLabel("Enable in-app reminders").check();
+  await page.getByLabel("When to remind me").selectOption("advance45");
+  await page
+    .getByRole("button", { name: "Enable device notifications" })
+    .click();
+  await expect(
+    page.getByText(/Device permission is unavailable/),
+  ).toBeVisible();
+  await page.clock.runFor(5000);
+  await page.getByRole("button", { name: "Snooze 15 minutes" }).click();
+  await expect(page.getByText("Dose reminder", { exact: true })).toHaveCount(0);
+  // Jump to shortly before each wake, allowing the real browser event loop to settle.
+  async function advanceQuarter() {
+    await page.clock.fastForward(899000);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.clock.runFor(1500);
+  }
+  await advanceQuarter();
+  await page.getByRole("button", { name: "Acknowledge reminder" }).click();
+  await expect(page.getByLabel("I took this dose")).not.toBeChecked();
+  await advanceQuarter();
+  await expect(page.getByText("Dose reminder", { exact: true })).toHaveCount(0);
+  await advanceQuarter();
+  await expect(
+    page.getByRole("link", { name: "Open dose on card" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Mark dose taken" }).click();
+  await expect(page.getByLabel("I took this dose")).toBeChecked();
 });

@@ -1,6 +1,22 @@
 # Khurak release verification · 30 November 2026
 
-## What changed
+## Release patch V2
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Exception-first CHECK | PASS | A clean three-medicine review still takes one deliberate click. Three client mutations became one revision-checked request. Chrome measured 146 ms in the first batch and 226 ms in the integrated run from enabled confirmation to BHEJO. Human reading time was outside the measurement. |
+| Automatic photos | PASS | Four licensed photos cover Favipill 800 mg, Dolo 650 mg and Ciplar 10 mg tablets. The three Pharmassist source digests matched the live file index. Chrome changed, rejected and confirmed suggested Dolo images, recovered from a failed preview and rendered the selected image after refresh in an independent mobile-sized browser. |
+| Multi-day paper tracker | PASS | Tests cover all five horizons, leap day, month changes, unknown duration, PRN and dose-specific amounts. The 30-day fixture produced five A4 pages with 63 active and 27 inactive cells. A separate seven-day example opened native Chrome print preview. |
+| Patient journal | PASS | Due-only, T−15 and full T−45/T−30/T−15/T policies require explicit opt-in. The acknowledgement, snooze and completion states share a per-occurrence journal. Tests exercise advance and due stages, cancellation, reload, date boundaries and named slots. |
+| Caregiver inbox | PASS | Two independent browser sessions accepted a one-use invitation and exercised the real same-origin request at T−15, visible inbox alert, display receipt and disconnect. No external messaging service was involved. |
+| Keyless runtime | PASS | Production build, strict TypeScript, zero lint warnings, 41 unit/integration tests and 17 Chrome journeys, including denied device permission, snooze, acknowledgement and the due reminder. Docker rebuilt and started healthy. The published card and uploaded photo survived web container recreation. The ordinary Compose startup also returned healthy. |
+| Submission deck | PASS | Eleven text-searchable 16:9 slides, 1,147,905 bytes. All pages rendered. The deck shows the weekly tracker, catalog coverage and tested delivery scope. |
+| Physical demo and paid integrations | NOT RUN | Local Docker and GitHub are the approved targets. Physical handset audio, paper fit, a public phone-to-phone handoff, background push and automated WhatsApp delivery have no release verification. |
+
+[Reminder contracts](REMINDERS.md) · [Source files and licensing](REFERENCE_IMAGES.md) · [GitHub Actions](https://github.com/dbansal0607/khurak/actions)
+
+## Previous release, d96a8f2
+
 
 The reported Local Rules sentence reached the server with an owner cookie and a valid draft. The old parser rejected “evening” and returned HTTP 422 with the word “separate” in its guidance. The browser matched the substring “rate” and displayed the quota message. The repaired parser keeps both literal package names, recognizes morning and evening, and leaves unstated fields empty. The client uses HTTP status, error code and Retry-After. A real local quota allows 60 attempts per owner per ten minutes. Gemini has separate limits.
 

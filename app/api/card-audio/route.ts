@@ -36,10 +36,10 @@ export async function POST(req: Request) {
       },
     });
   } catch (e) {
-    const status =
-      e instanceof AppError ? e.status : e instanceof z.ZodError ? 400 : 503;
+    const status = e instanceof AppError ? e.status : e instanceof z.ZodError ? 400 : 503;
+    const code = e instanceof AppError ? e.code : e instanceof z.ZodError ? "INVALID_REQUEST" : "AUDIO_STORAGE";
     return Response.json(
-      { error: "Audio is unavailable." },
+      { error: { code } },
       { status, headers: { "Cache-Control": "no-store" } },
     );
   }

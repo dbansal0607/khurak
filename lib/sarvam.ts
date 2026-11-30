@@ -36,7 +36,7 @@ export async function synthesizeReviewedLine(text: string, language: Language = 
   } catch {
     throw new AppError(
       503,
-      "AUDIO_UNAVAILABLE",
+      "AUDIO_DELIVERY",
       "Audio service is unavailable.",
     );
   }
@@ -46,7 +46,9 @@ export async function synthesizeReviewedLine(text: string, language: Language = 
       "AUDIO_UNAVAILABLE",
       "Audio service is unavailable.",
     );
-  const data = await response.json();
+  const data = await response.json().catch(() => {
+    throw new AppError(502, "AUDIO_INVALID", "Invalid audio response.");
+  });
   const encoded = data.audios?.[0];
   if (
     typeof encoded !== "string" ||
@@ -55,10 +57,23 @@ export async function synthesizeReviewedLine(text: string, language: Language = 
   )
     throw new AppError(502, "AUDIO_INVALID", "Invalid audio response.");
   const wav = Buffer.from(encoded, "base64");
-  if (
-    wav.toString("ascii", 0, 4) !== "RIFF" ||
-    wav.toString("ascii", 8, 12) !== "WAVE"
-  )
+  if (!hasWaveAudio(wav))
     throw new AppError(502, "AUDIO_INVALID", "Invalid audio format.");
   return new Uint8Array(wav);
+}
+
+function hasWaveAudio(wav: Buffer) {
+  if (wav.length < 44 || wav.toString("ascii", 0, 4) !== "RIFF" || wav.toString("ascii", 8, 12) !== "WAVE") return false;
+  const end = wav.readUInt32LE(4) + 8;
+  if (end > wav.length) return false;
+  let hasFormat = false;
+  for (let offset = 12; offset + 8 <= end;) {
+    const tag = wav.toString("ascii", offset, offset + 4);
+    const size = wav.readUInt32LE(offset + 4);
+    if (size > end - offset - 8) return false;
+    if (tag === "fmt " && size >= 16) hasFormat = true;
+    if (tag === "data" && hasFormat && size > 0) return true;
+    offset += 8 + size + (size % 2);
+  }
+  return false;
 }

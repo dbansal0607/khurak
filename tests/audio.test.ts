@@ -20,7 +20,11 @@ test("optional Sarvam handles missing credentials, exhausted credits, invalid au
   await assert.rejects(synthesizeReviewedLine("काल्पनिक निर्देश"),/unavailable/);
   provider.mock.mockImplementation(async()=>Response.json({audios:["abcd"]}));
   await assert.rejects(synthesizeReviewedLine("काल्पनिक निर्देश"),/format/);
-  const header=Buffer.from("RIFF0000WAVEfmt ");
-  provider.mock.mockImplementation(async()=>Response.json({audios:[header.toString("base64")]}));
-  assert.deepEqual(await synthesizeReviewedLine("काल्पनिक निर्देश"),new Uint8Array(header));
+  const truncated = Buffer.from("RIFF0000WAVEfmt ");
+  provider.mock.mockImplementation(async()=>Response.json({audios:[truncated.toString("base64")]}));
+  await assert.rejects(synthesizeReviewedLine("काल्पनिक निर्देश"),/format/);
+  // PCM mono at 8 kHz, with two bytes of playable sample data.
+  const sample = Buffer.from("524946462600000057415645666d74201000000001000100401f0000803e00000200100064617461020000000000","hex");
+  provider.mock.mockImplementation(async()=>Response.json({audios:[sample.toString("base64")]}));
+  assert.deepEqual(await synthesizeReviewedLine("काल्पनिक निर्देश"),new Uint8Array(sample));
 });

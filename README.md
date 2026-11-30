@@ -37,7 +37,7 @@ Windows Wispr Flow inserts dictated text into the focused instructions field thr
 
 ## Languages, audio and reminders
 
-Hindi is the default. English and Roman-script Hinglish are available across the workflow. Medicine names, strengths and amounts stay as reviewed. Confirm free-text directions in the patient’s language during CHECK. Narration selects an installed English voice for English and a Hindi voice for Hindi or Hinglish. Speech availability and pronunciation depend on the device. Instructions remain readable without audio or JavaScript.
+Hindi is the default. English and Roman-script Hinglish are available across the workflow. Medicine names, strengths and amounts stay as reviewed. Confirm free-text directions in the patient’s language during CHECK. The shared player offers pause, resume and stop and waits for matching voices to load. Narration selects an installed English voice for English and a Hindi voice for Hindi or Hinglish. Speech availability and pronunciation depend on the device. Instructions remain readable without audio or JavaScript.
 
 Exact-clock doses support opt-in reminders at the dose time or at selected intervals beforehand. Keep the patient page open. Device notifications need separate permission and browser support. A fast demonstration uses an independent fictional timeline. General periods and PRN instructions never acquire invented clock times. Completion and preferences stay in the current browser. The pharmacist and other devices cannot see them. Mobile suspension can prevent an alert.
 

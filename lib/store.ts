@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { createClient, type Client } from "@libsql/client";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -14,6 +15,8 @@ import {
 import { AppError } from "./errors";
 import { languageOf, type Language } from "./language";
 import { normalizePhone } from "./sharing";
+import { identityKey, packageIdentity } from "./package-identity";
+import { resolveReference } from "./reference-catalog";
 
 const globalDB = globalThis as typeof globalThis & {
   khurakDb?: Promise<Client>;
@@ -48,9 +51,13 @@ export async function getDb() {
   if (timestamp >= (globalDB.khurakNextPurge || 0)) {
     globalDB.khurakNextPurge = timestamp + 60000;
     try {
-      await db.batch(["drafts","cards","buckets"].map(table=>({
-        sql:"DELETE FROM "+table+" WHERE expires <= ?",args:[timestamp]
-      })), "write");
+      await db.batch(
+        ["drafts", "cards", "buckets", "package_photos"].map((table) => ({
+          sql: "DELETE FROM " + table + " WHERE expires <= ?",
+          args: [timestamp],
+        })),
+        "write",
+      );
     } catch (error) {
       globalDB.khurakNextPurge = 0;
       throw error;
@@ -82,6 +89,8 @@ async function initialize() {
       "CREATE TABLE IF NOT EXISTS drafts (id TEXT PRIMARY KEY, owner TEXT NOT NULL, revision INTEGER NOT NULL, expires INTEGER NOT NULL, data TEXT NOT NULL)",
       "CREATE TABLE IF NOT EXISTS cards (token TEXT PRIMARY KEY, source TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL, data TEXT NOT NULL)",
       "CREATE TABLE IF NOT EXISTS buckets (id TEXT PRIMARY KEY, hits INTEGER NOT NULL, expires INTEGER NOT NULL)",
+      "CREATE TABLE IF NOT EXISTS package_photos (id TEXT PRIMARY KEY, draft TEXT NOT NULL, medicine TEXT NOT NULL, identity TEXT NOT NULL, owner TEXT NOT NULL, bytes BLOB NOT NULL, published INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL)",
+      "CREATE INDEX IF NOT EXISTS package_photos_expiry ON package_photos(expires)",
       "CREATE INDEX IF NOT EXISTS drafts_expiry ON drafts(expires)",
       "CREATE INDEX IF NOT EXISTS cards_expiry ON cards(expires)",
       "CREATE INDEX IF NOT EXISTS buckets_expiry ON buckets(expires)",
@@ -116,19 +125,23 @@ export async function quota(
       429,
       "RATE_LIMIT",
       "Request limit reached. Please try again later.",
-      Math.max(1, Math.ceil((start + windowMs - timestamp)/1000)),
+      Math.max(1, Math.ceil((start + windowMs - timestamp) / 1000)),
     );
 }
 export async function createDraft(
   owner: string,
   transcript: string,
   language: Language = "hi",
+  interfaceLanguage = language,
+  speechLanguage = interfaceLanguage,
 ): Promise<Draft> {
   const db = await getDb(),
     timestamp = now();
   const draft: Draft = {
     id: randomUUID(),
     language,
+    interfaceLanguage,
+    speechLanguage,
     revision: 1,
     state: "DRAFT",
     transcript,
@@ -203,10 +216,19 @@ export function saveExtraction(d: Draft, owner: string, result: Extraction) {
     state: "NEEDS_REVIEW",
   });
 }
-export function saveTranscript(d: Draft, owner: string, transcript: string, language = languageOf(d.language)) {
+export function saveTranscript(
+  d: Draft,
+  owner: string,
+  transcript: string,
+  language = languageOf(d.language),
+  interfaceLanguage = d.interfaceLanguage ?? language,
+  speechLanguage = d.speechLanguage ?? interfaceLanguage,
+) {
   return update(d, owner, {
     transcript,
     language,
+    interfaceLanguage,
+    speechLanguage,
     extraction: null,
     review: null,
     verified: null,
@@ -225,7 +247,12 @@ export function saveReview(d: Draft, owner: string, review: Review) {
       "Medicine identifiers must match the extracted packages.",
     );
   }
-  review = { ...review, pharmacistPhone: review.sharePhone ? normalizePhone(review.pharmacistPhone) ?? review.pharmacistPhone : "" };
+  review = {
+    ...review,
+    pharmacistPhone: review.sharePhone
+      ? (normalizePhone(review.pharmacistPhone) ?? review.pharmacistPhone)
+      : "",
+  };
   return update(d, owner, { review, verified: null, state: "NEEDS_REVIEW" });
 }
 function requireComplete(d: Draft) {
@@ -240,8 +267,48 @@ function requireComplete(d: Draft) {
     throw new AppError(422, "REVIEW_BLOCKED", issues[0].message);
   return makeCard(d.review, d.extraction.mode, 0, languageOf(d.language));
 }
+async function approvedPhotos(d: Draft, card: Card) {
+  for (const [index, row] of d.review!.rows.entries()) {
+    const choice = row.photoChoice;
+    if (!choice) continue;
+    const invalid = () =>
+      new AppError(
+        422,
+        "PHOTO_MISMATCH",
+        "The selected photo no longer matches this package. Remove or confirm it again.",
+      );
+    if (choice.kind === "reference") {
+      const item = resolveReference(packageIdentity(row), choice.id);
+      if (!item) throw invalid();
+      card.medicines[index].photo = {
+        kind: "reference",
+        src: item.imageUrl,
+        credit: item.credit,
+        sourceUrl: item.sourceUrl,
+        license: item.license,
+        licenseUrl: item.licenseUrl,
+      };
+    } else {
+      const db = await getDb();
+      const photo = await db.execute({
+        sql: "SELECT id FROM package_photos WHERE id=? AND draft=? AND medicine=? AND identity=? AND expires>?",
+        args: [choice.id, d.id, row.id, identityKey(row), now()],
+      });
+      if (!photo.rows.length) throw invalid();
+      card.medicines[index].photo = {
+        kind: "actual",
+        src: "/api/package-photos/" + choice.id,
+        credit: "",
+      };
+    }
+  }
+  return card;
+}
 export function verify(d: Draft, owner: string) {
-  return update(d, owner, { state: "VERIFIED", verified: requireComplete(d) });
+  const checked = requireComplete(d);
+  return approvedPhotos(d, checked).then((verified) =>
+    update(d, owner, { state: "VERIFIED", verified }),
+  );
 }
 export async function publish(
   id: string,
@@ -253,13 +320,32 @@ export async function publish(
   if (d.state === "PUBLISHED" && (rev === d.revision - 1 || rev === d.revision))
     return d;
   checkRevision(d, rev, "VERIFIED");
-  const checked = requireComplete(d);
+  const checked = await approvedPhotos(d, requireComplete(d));
   if (!d.verified) throw stale();
   // Pre-language snapshots used hi-IN and had no separate duration property.
-  const comparable = d.verified.locale === "hi-IN" && !d.language
-    ? { ...checked, locale: "hi-IN", medicines: checked.medicines.map(({ days, ...m }) => m) }
-    : checked;
-  if (JSON.stringify(comparable) !== JSON.stringify(d.verified)) throw stale();
+  let comparisonCard = checked;
+  if (!d.verified.projectionVersion) {
+    const { projectionVersion, ...oldCard } = checked;
+    comparisonCard = {
+      ...oldCard,
+      medicines: checked.medicines.map(
+        ({ foodLabel, notes, instructions, ...m }) => ({
+          ...m,
+          instructions: instructions.map(({ quantity, ...line }) => line),
+        }),
+      ),
+    };
+  }
+  const comparable =
+    d.verified.locale === "hi-IN" && !d.language
+      ? {
+          ...comparisonCard,
+          locale: "hi-IN",
+          medicines: comparisonCard.medicines.map(({ days, ...m }) => m),
+        }
+      : comparisonCard;
+  if (!isDeepStrictEqual(JSON.parse(JSON.stringify(comparable)), d.verified))
+    throw stale();
   const timestamp = now(),
     expires = timestamp + WEEK,
     token = secret();
@@ -281,6 +367,19 @@ export async function publish(
           guard,
         args: [token, expires, JSON.stringify(snapshot), ...condition],
       },
+      ...d.review!.rows.flatMap((row) =>
+        row.photoChoice?.kind === "actual"
+          ? [
+              {
+                sql:
+                  "UPDATE package_photos SET published=1,expires=? WHERE id=? AND draft=? AND medicine=? AND EXISTS(SELECT 1 FROM drafts" +
+                  guard +
+                  ")",
+                args: [expires, row.photoChoice.id, d.id, row.id, ...condition],
+              },
+            ]
+          : [],
+      ),
       {
         sql: "UPDATE drafts SET revision=?,data=?" + guard,
         args: [next.revision, JSON.stringify(next), ...condition],

@@ -4,7 +4,7 @@ Use one release commit, one set of dummy packages and one fictional prescription
 
 ## Revision evidence
 
-The November 28 release passed 25 unit/integration tests and four Chrome journeys, including label/card identifier equality and matching-language narration through a simulated browser voice. Both local Docker startup forms reported healthy. The existing nine-page deck is 330,040 bytes. The three-language workspace and wallet are implemented. Browser coverage includes batch sign-off, per-occurrence completion and undo, opt-in notifications with a simulated browser clock, an isolated reminder demo, local-only WhatsApp gating and the copy fallback. The official WhatsApp automation requirements are recorded in [Product flow](PRODUCT_FLOW.md). Actual device audio, installation, physical label fit, manual send and receipt, and video remain team checks.
+The November 30 repair passed 34 unit/integration tests and 12 Chrome journeys, including label/card identifier equality and matching-language narration through a simulated browser voice. Both local Docker startup forms reported healthy. The existing nine-page deck is 330,040 bytes. The three-language workspace and wallet are implemented. Browser coverage includes batch sign-off, per-occurrence completion and undo, opt-in notifications with a simulated browser clock, an isolated reminder demo, local-only WhatsApp gating and the copy fallback. The official WhatsApp automation requirements are recorded in [Product flow](PRODUCT_FLOW.md). Actual device audio, installation, physical label fit, manual send and receipt, and video remain team checks.
 
 ## 170-second storyboard
 
@@ -39,3 +39,5 @@ Aim for 8–10 slides and comfortably under 10 MB. Cover the identification prob
 - [ ] PDF deck has **≤30 pages**, **≤10 MB** (target <9,000,000 bytes for headroom), selectable/searchable machine-readable text and legible Indic glyphs. Inspect all pages visually and extract text from multiple slides, including market, third-party risks and go-to-market. Open the final uploaded file once.
 - [ ] Match repo, deck, video and optional deployment names, claims and commit. Check the final form's exact URLs and upload, test them signed out and retain the tested release SHA.
 - [ ] Two-person review before clicking Submit. Target **30 November, 20:00 IST**. Hard deadline **30 November 2026, 23:59 IST**. Successful verification makes submission final. Save the organizer's confirmation and keep the artifacts accessible.
+
+For the November 30 repair, rehearse the Dolo/Pentos clarification, one-action review, optional actual-package photo, audible pause/resume and both print modes. Test Android microphone permissions, camera capture, PWA installation and physical paper alignment on the demonstration device. A public WhatsApp handoff and second-phone test require a persistent public origin. Current delivery is local Docker and GitHub.

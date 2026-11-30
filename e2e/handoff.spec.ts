@@ -27,6 +27,7 @@ test("three languages, optional provider and editable custom transcript with blo
     /skip every other day/,
   );
   await page.getByLabel("Medicine instructions").fill(samples[0].text);
+  await page.getByRole("button", { name: "Sample demo" }).click();
   await page.screenshot({ path: info.outputPath("desktop.png") });
   await page.getByRole("button", { name: "Build card" }).click();
   await expect(
@@ -37,9 +38,8 @@ test("three languages, optional provider and editable custom transcript with blo
   await expect(
     page.getByText("Duration corrected from 3 to 5 days."),
   ).toBeVisible();
-  await page.getByLabel("I checked the dummy packages").check();
   await expect(
-    page.getByRole("button", { name: "Verify and publish" }),
+    page.getByRole("button", { name: "Confirm reviewed" }),
   ).toBeDisabled();
   await page.getByRole("link", { name: "Edit transcript in BOLO" }).click();
   await expect(page.getByLabel("Medicine instructions")).toHaveValue(
@@ -61,8 +61,7 @@ test("published Hindi wallet matches its label, supports completion, opt-in remi
   await page
     .getByLabel("पर्चे से क्या मिलाया या सुधारा?")
     .fill("Matched both times with the fictional package.");
-  await page.getByLabel(/मैंने डेमो पैक/).check();
-  await page.getByRole("button", { name: "जाँचकर प्रकाशित करें" }).click();
+  await page.getByRole("button", { name: "जाँच की पुष्टि" }).click();
   await expect(page.locator(".print-label")).toHaveCount(1);
   await page.emulateMedia({ media: "print" });
   await expect(page.locator(".print-label")).toBeVisible();
@@ -85,7 +84,9 @@ test("published Hindi wallet matches its label, supports completion, opt-in remi
     page.getByText("लिंक चुन लिया है। डिवाइस पर कॉपी करें।"),
   ).toBeVisible();
   const url = await page.locator("input[readonly]").inputValue();
-  const printedIdentifier = await page.locator(".print-label .marker").getAttribute("aria-label");
+  const printedIdentifier = await page
+    .locator(".print-label .marker")
+    .getAttribute("aria-label");
   const anonymous = await browser.newContext({
     viewport: { width: 360, height: 800 },
   });
@@ -103,9 +104,19 @@ test("published Hindi wallet matches its label, supports completion, opt-in remi
   await phone.goto(url);
   const wallet = phone.getByRole("region", { name: "Demo A", exact: true });
   await expect(wallet).toHaveCount(1);
-  await expect(wallet.locator("header .marker")).toHaveAttribute("aria-label", printedIdentifier!);
-  expect(await wallet.locator(".dose-card p").first().evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(28);
-  expect((await wallet.locator(".dose-card .listen").first().boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  await expect(wallet.locator("header .marker")).toHaveAttribute(
+    "aria-label",
+    printedIdentifier!,
+  );
+  expect(
+    await wallet
+      .locator(".dose-card p")
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  ).toBeGreaterThanOrEqual(28);
+  expect(
+    (await wallet.locator(".dose-card .listen").first().boundingBox())!.height,
+  ).toBeGreaterThanOrEqual(48);
   await expect(wallet.locator(".dose-card")).toHaveCount(2);
   await expect(wallet.locator(".dose-card").last()).toContainText("21:45 बजे");
   await expect(wallet.locator(".dose-card").last()).toContainText("1/2 गोली");
@@ -157,15 +168,22 @@ test("Hinglish free-form handoff and mobile microphone fallback", async ({
 }, info) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.addInitScript(() => {
-    Object.defineProperty(window, "SpeechSynthesisUtterance", { value: class {constructor(public text:string) {}} });
-    Object.defineProperty(window, "speechSynthesis", {value:{
-      getVoices:()=>[{lang:"hi-IN",localService:true}], cancel(){},
-      speak(u:SpeechSynthesisUtterance) {
-        document.body.dataset.spoken = u.text;
-        u.onstart?.call(u, {} as SpeechSynthesisEvent);
-        u.onend?.call(u, {} as SpeechSynthesisEvent);
-      }
-    }});
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      value: class {
+        constructor(public text: string) {}
+      },
+    });
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        getVoices: () => [{ lang: "hi-IN", localService: true }],
+        cancel() {},
+        speak(u: SpeechSynthesisUtterance) {
+          document.body.dataset.spoken = u.text;
+          u.onstart?.call(u, {} as SpeechSynthesisEvent);
+          u.onend?.call(u, {} as SpeechSynthesisEvent);
+        },
+      },
+    });
     Object.defineProperty(window, "SpeechRecognition", { value: undefined });
     Object.defineProperty(window, "webkitSpeechRecognition", {
       value: undefined,
@@ -190,13 +208,19 @@ test("Hinglish free-form handoff and mobile microphone fallback", async ({
   await expect(
     page.getByRole("button", { name: /Dawai badlein 1/ }),
   ).toBeVisible();
-  await page.getByLabel(/Maine demo pack/).check();
-  await page.getByRole("button", { name: "Jaanchkar publish karein" }).click();
+  await page.getByRole("button", { name: "Jaanch ki pushti" }).click();
   const url = await page.locator("input[readonly]").inputValue();
   await page.goto(url);
-  await page.getByRole("button",{name:"Saare nirdesh suniye"}).click();
-  await expect(page.locator("body")).toHaveAttribute("data-spoken", /Gola.*Telma.*1 goli.*Khaali pet/);
-  await expect(page.locator(".dose-card")).toContainText("Khaali pet");
+  await page.getByRole("button", { name: "Saare nirdesh suniye" }).click();
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-spoken",
+    /Gola.*Telma.*1 goli.*Khaali pet/,
+  );
+  await expect(
+    page
+      .getByRole("region", { name: "Telma", exact: true })
+      .getByText("Khaali pet", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByLabel("Maine dawai le li")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Dose reminders" }),
@@ -275,14 +299,68 @@ test("English reminder fires only with consent and stops for the reported occurr
     "yes",
   );
 });
-test("reported Local rules sentence reaches CHECK with the literal unknown package", async ({page})=>{
-  await home(page,"en");
-  await page.getByRole("button",{name:"Local rules"}).click();
-  await page.getByLabel("Medicine instructions").fill("Dolo 650 in the morning and Pentos X 45 in the evening");
-  const response = page.waitForResponse(r=>r.url().endsWith("/extract"));
-  await page.getByRole("button",{name:"Build card"}).click();
+test("reported Local rules sentence reaches CHECK with the literal unknown package", async ({
+  page,
+}) => {
+  await home(page, "en");
+  await page.getByRole("button", { name: "Local rules" }).click();
+  await page
+    .getByLabel("Medicine instructions")
+    .fill("Dolo 650 in the morning and Pentos X 45 in the evening");
+  const response = page.waitForResponse((r) => r.url().endsWith("/extract"));
+  await page.getByRole("button", { name: "Build card" }).click();
   expect((await response).status()).toBe(200);
-  await expect(page.getByRole("heading",{name:"Pentos X 45"})).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Pentos X 45" }),
+  ).toBeVisible();
   await expect(page.getByText(/Evening ·/)).toBeVisible();
-  await expect(page.getByRole("button",{name:"Verify and publish"})).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Confirm reviewed" }),
+  ).toBeDisabled();
+});
+
+test("three unflagged medicines need one CHECK action and retain independent languages", async ({
+  page,
+}) => {
+  await home(page, "en");
+  const source =
+    "Dolo one tablet in the morning and Telma one tablet at night and Shelcal one capsule in the afternoon";
+  await page.getByLabel("Medicine instructions").fill(source);
+  await page.locator("#locale").selectOption("hi");
+  await page.locator("#locale").selectOption("en");
+  await expect(page.getByLabel("Medicine instructions")).toHaveValue(source);
+  await page
+    .getByText("Patient and dictation languages", { exact: true })
+    .click();
+  await page
+    .getByRole("combobox", { name: "Patient card language", exact: true })
+    .selectOption("hinglish");
+  await page
+    .getByRole("combobox", { name: "Dictation language", exact: true })
+    .selectOption("hi");
+  await page.reload();
+  await page
+    .getByText("Patient and dictation languages", { exact: true })
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Patient card language", exact: true }),
+  ).toHaveValue("hinglish");
+  await expect(
+    page.getByRole("combobox", { name: "Dictation language", exact: true }),
+  ).toHaveValue("hi");
+  await page.getByLabel("Medicine instructions").fill(source);
+  await page.getByRole("button", { name: "Build card" }).click();
+  await expect(page.getByRole("button", { name: /Edit medicine/ })).toHaveCount(
+    3,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Confirm reviewed" }).click();
+  await expect(page).toHaveURL(/\/bhejo\//);
+  const url = await page.locator("input[readonly]").inputValue();
+  await page.goto(url);
+  await expect(page.getByLabel("Maine dawai le li")).toHaveCount(3);
+  await page.goBack();
+  await expect(
+    page.getByRole("button", { name: "Print medicine labels" }),
+  ).toBeVisible();
 });

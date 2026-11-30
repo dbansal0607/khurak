@@ -1,76 +1,65 @@
 "use client";
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Printer, Copy, Send, ExternalLink } from "lucide-react";
 import type { Card } from "@/lib/domain";
-import { languageOf } from "@/lib/language";
+import { languageOf, type Language } from "@/lib/language";
 import { ui } from "@/lib/ui-copy";
 import { publicCardUrl, whatsappUrl } from "@/lib/sharing";
 import { Workspace } from "./Workspace";
 import { Marker, PatientCard } from "./PatientCard";
+import { MedicinePlanner } from "./MedicinePlanner";
+import { patientCopy } from "./patient-copy";
 import { useContacts } from "./ContactContext";
 
 export function Handoff({
   card,
   url,
   draftId,
+  interfaceLanguage,
 }: {
   card: Card;
   url: string;
   draftId: string;
+  interfaceLanguage?: Language;
 }) {
   const contacts = useContacts();
-  const language = languageOf(card.locale);
+  const patientLanguage = languageOf(card.locale);
+  const language = interfaceLanguage ?? patientLanguage;
   const t = ui(language);
   const [patient, setPatient] = useState(
     contacts.draftId === draftId ? contacts.patient : "",
   );
   const [message, setMessage] = useState("");
   const linkField = useRef<HTMLInputElement>(null);
+  const [printMode, setPrintMode] = useState<"labels" | "timetable">("labels");
+  function print(mode: "labels" | "timetable") {
+    flushSync(() => setPrintMode(mode));
+    window.print();
+  }
   const canShare = publicCardUrl(url);
-  const shareLabel = t(
-    "Send on WhatsApp",
-    "WhatsApp पर भेजें",
-    "WhatsApp pe Bhejein",
-  );
+  const shareLabel = t("Send on WhatsApp");
   const wa = whatsappUrl(
     patient,
     url,
-    t(
-      "Your Khurak medicine card",
-      "आपका ख़ुराक दवा कार्ड",
-      "Aapka Khurak dawai card",
-    ),
+    ui(patientLanguage)("Your Khurak medicine card"),
   );
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      setMessage(t("Link copied.", "लिंक कॉपी हो गया।", "Link copy ho gaya."));
+      setMessage(t("Link copied."));
     } catch {
       linkField.current?.focus();
       linkField.current?.select();
-      setMessage(
-        t(
-          "The link is selected. Use your device’s Copy command.",
-          "लिंक चुन लिया है। डिवाइस पर कॉपी करें।",
-          "Link select ho gaya. Apne device par Copy karein.",
-        ),
-      );
+      setMessage(t("The link is selected. Use your device’s Copy command."));
     }
   }
   return (
     <Workspace
       step={2}
       language={language}
-      title={t(
-        "Your card is ready",
-        "आपका कार्ड तैयार है",
-        "Aapka card taiyaar hai",
-      )}
-      intro={t(
-        "Print one label for each package and share the reviewed card.",
-        "हर पैक के लिए एक लेबल छापें और जाँचा हुआ कार्ड साझा करें।",
-        "Har pack ka ek label print karein aur jaancha hua card share karein.",
-      )}
+      title={t("Your card is ready")}
+      intro={t("Print one label for each package and share the reviewed card.")}
     >
       <div className="editor-grid">
         <div className="stack">
@@ -79,46 +68,53 @@ export function Handoff({
               <span className="tile">
                 <Printer />
               </span>
-              <h2>{t("Package labels", "पैक के लेबल", "Pack ke labels")}</h2>
+              <h2>{patientCopy(language, "printHeading")}</h2>
             </div>
             <p>
-              {t(
-                "Keep the original name, strength, batch and expiry visible.",
-                "पैक का मूल नाम, ताकत, बैच और समाप्ति तिथि दिखती रहनी चाहिए।",
-                "Pack ka asli naam, strength, batch aur expiry dikhte rehne dein.",
-              )}
+              {t("Keep the original name, strength, batch and expiry visible.")}
             </p>
-            <div className="label-sheet">
-              {card.medicines.map((m) => (
-                <div className="print-label" key={m.number}>
-                  <Marker number={m.number} language={language} />
-                  <strong>
-                    {m.name} {m.strength}
-                  </strong>
-                </div>
-              ))}
+            <div className="share-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => print("labels")}
+              >
+                <Printer size={17} />
+                {patientCopy(language, "labels")}
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => print("timetable")}
+              >
+                <Printer size={17} />
+                {patientCopy(language, "printPlan")}
+              </button>
             </div>
-            <button className="secondary" onClick={() => window.print()}>
-              <Printer size={17} />
-              {t("Print labels", "लेबल छापें", "Labels print karein")}
-            </button>
+            {printMode === "labels" ? (
+              <div className="label-sheet" data-print-surface="labels">
+                {card.medicines.map((m) => (
+                  <div className="print-label" key={m.number}>
+                    <Marker number={m.number} language={patientLanguage} />
+                    <strong>
+                      {m.name} {m.strength}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <MedicinePlanner
+                card={card}
+                reference={draftId.slice(0, 8).toUpperCase()}
+              />
+            )}
           </section>
           <PatientCard card={card} />
         </div>
         <aside className="panel share-box">
-          <h2>
-            {t(
-              "Share patient card",
-              "मरीज़ का कार्ड साझा करें",
-              "Patient ka card share karein",
-            )}
-          </h2>
+          <h2>{t("Share patient card")}</h2>
           <p>
-            {t(
-              "Anyone with this link can open the card until",
-              "यह लिंक जिसके पास है वह कार्ड इस समय तक खोल सकता है",
-              "Jiske paas yeh link hai woh card is samay tak khol sakta hai",
-            )}{" "}
+            {t("Anyone with this link can open the card until")}{" "}
             {new Intl.DateTimeFormat(language === "hi" ? "hi-IN" : "en-IN", {
               dateStyle: "medium",
               timeStyle: "short",
@@ -127,7 +123,7 @@ export function Handoff({
             IST.
           </p>
           <label>
-            {t("Card link", "कार्ड लिंक", "Card link")}
+            {t("Card link")}
             <input
               ref={linkField}
               readOnly
@@ -138,7 +134,7 @@ export function Handoff({
           <div className="share-actions">
             <button className="secondary" onClick={copy}>
               <Copy size={16} />
-              {t("Copy link", "लिंक कॉपी करें", "Link copy karein")}
+              {t("Copy link")}
             </button>
             <a
               className="secondary"
@@ -147,15 +143,11 @@ export function Handoff({
               rel="noreferrer"
             >
               <ExternalLink size={16} />
-              {t("Open card", "कार्ड खोलें", "Card kholein")}
+              {t("Open card")}
             </a>
           </div>
           <label>
-            {t(
-              "Patient WhatsApp number (optional)",
-              "मरीज़ का WhatsApp नंबर (वैकल्पिक)",
-              "Patient ka WhatsApp number (optional)",
-            )}
+            {t("Patient WhatsApp number (optional)")}
             <input
               type="tel"
               value={patient}
@@ -177,19 +169,11 @@ export function Handoff({
             {!canShare
               ? t(
                   "Local preview. A public HTTPS deployment is required to share this card across devices.",
-                  "स्थानीय कार्ड। दूसरे डिवाइस पर भेजने के लिए सार्वजनिक HTTPS लिंक चाहिए।",
-                  "Local preview. Doosre device par bhejne ke liye public HTTPS link chahiye.",
                 )
               : !wa
-                ? t(
-                    "Check the mobile number and country code.",
-                    "मोबाइल नंबर और देश कोड जाँचें।",
-                    "Mobile number aur country code jaanchein.",
-                  )
+                ? t("Check the mobile number and country code.")
                 : t(
                     "WhatsApp opens a prepared message. Press Send using the WhatsApp account already signed in.",
-                    "WhatsApp में संदेश तैयार खुलेगा। जिस खाते में लॉग इन हैं, उससे भेजें दबाएँ।",
-                    "WhatsApp mein message taiyaar khulega. Jis account mein login hain usse Send dabaayein.",
                   )}
           </small>
           <p role="status">{message}</p>

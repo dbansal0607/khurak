@@ -1,3 +1,4 @@
+import { messages as interfaceMessages } from "./messages";
 import { AppError } from "./errors";
 import { pick, type Language } from "./language";
 
@@ -10,8 +11,16 @@ export const languageLabels: Record<Language, string> = {
 export const preferenceKey = "khurak.language";
 
 export function ui(language: Language) {
-  return (en: string, hi: string, hinglish: string) =>
-    pick(language, en, hi, hinglish);
+  function translate(key: keyof typeof interfaceMessages): string;
+  function translate(en: string, hi: string, hinglish: string): string;
+  function translate(en: string, hi?: string, hinglish?: string): string {
+    if (hi !== undefined && hinglish !== undefined)
+      return pick(language, en, hi, hinglish);
+    const [hindi, roman] =
+      interfaceMessages[en as keyof typeof interfaceMessages];
+    return pick(language, en, hindi, roman);
+  }
+  return translate;
 }
 
 export function modeName(language: Language, mode: string) {
@@ -191,33 +200,99 @@ export function translatedMessage(language: Language, message: string): string {
 }
 
 const apiErrors: Record<string, [string, string, string]> = {
-  LOCAL_CLARIFY: ["Part of the directions needs clarification. Use a separate line for each package and its instructions.", "कुछ निर्देश स्पष्ट नहीं हैं। हर पैक और उसके निर्देश अलग पंक्ति में लिखें।", "Kuch nirdesh saaf nahi hain. Har pack aur uske nirdesh alag line mein likhein."],
-  INVALID_REQUEST: ["Check the entered text and fields.", "पाठ और दर्ज जानकारी जाँचें।", "Text aur fields jaanchein."],
-  UNSUPPORTED_DEMO: ["Choose a listed sample or switch to Local rules.", "कोई उदाहरण या स्थानीय नियम चुनें।", "Sample ya local rules chunein."],
-  UNAVAILABLE: ["This draft is unavailable or expired.", "ड्राफ़्ट उपलब्ध नहीं है या समय समाप्त हो गया।", "Draft nahi mila ya expire ho gaya."],
-  STALE_REVISION: ["Reload the latest review before continuing.", "आगे बढ़ने से पहले नया ड्राफ़्ट खोलें।", "Taaza review reload karein."],
-  STORAGE_UNAVAILABLE: ["Storage is unavailable. Your text is still here. Try again.", "स्टोरेज उपलब्ध नहीं है। आपका पाठ यहीं है। फिर कोशिश करें।", "Storage uplabdh nahi hai. Text yahin hai. Phir koshish karein."],
-  LIVE_PROVIDER: ["Gemini could not finish. Retry or choose Local rules.", "Gemini पूरा नहीं कर पाया। फिर कोशिश करें या स्थानीय नियम चुनें।", "Gemini poora nahi kar paaya. Dobara koshish karein ya local rules chunein."],
-  UNEXPECTED: ["Something went wrong on the server. Your edits are still here.", "सर्वर में समस्या आई। आपके बदलाव यहीं हैं।", "Server mein dikkat aayi. Aapke badlaav yahin hain."],
+  PHOTO_MISMATCH: [
+    "The selected photo no longer matches this package. Remove it or confirm a matching photo.",
+    "चुनी गई तस्वीर इस पैक से मेल नहीं खाती। उसे हटाएँ या सही तस्वीर की पुष्टि करें।",
+    "Chuni photo is pack se nahi milti. Use hataayein ya sahi photo ki pushti karein.",
+  ],
+  PHOTO_UNAVAILABLE: [
+    "The photo could not be saved. Try again or continue without it.",
+    "तस्वीर नहीं सहेजी गई। दोबारा कोशिश करें या बिना तस्वीर आगे बढ़ें।",
+    "Photo save nahi hui. Dobara koshish karein ya bina photo aage badhein.",
+  ],
+  LOCAL_CLARIFY: [
+    "Part of the directions needs clarification. Use a separate line for each package and its instructions.",
+    "कुछ निर्देश स्पष्ट नहीं हैं। हर पैक और उसके निर्देश अलग पंक्ति में लिखें।",
+    "Kuch nirdesh saaf nahi hain. Har pack aur uske nirdesh alag line mein likhein.",
+  ],
+  INVALID_REQUEST: [
+    "Check the entered text and fields.",
+    "पाठ और दर्ज जानकारी जाँचें।",
+    "Text aur fields jaanchein.",
+  ],
+  UNSUPPORTED_DEMO: [
+    "Choose a listed sample or switch to Local rules.",
+    "कोई उदाहरण या स्थानीय नियम चुनें।",
+    "Sample ya local rules chunein.",
+  ],
+  UNAVAILABLE: [
+    "This draft is unavailable or expired.",
+    "ड्राफ़्ट उपलब्ध नहीं है या समय समाप्त हो गया।",
+    "Draft nahi mila ya expire ho gaya.",
+  ],
+  STALE_REVISION: [
+    "Reload the latest review before continuing.",
+    "आगे बढ़ने से पहले नया ड्राफ़्ट खोलें।",
+    "Taaza review reload karein.",
+  ],
+  STORAGE_UNAVAILABLE: [
+    "Storage is unavailable. Your text is still here. Try again.",
+    "स्टोरेज उपलब्ध नहीं है। आपका पाठ यहीं है। फिर कोशिश करें।",
+    "Storage uplabdh nahi hai. Text yahin hai. Phir koshish karein.",
+  ],
+  LIVE_PROVIDER: [
+    "Gemini could not finish. Retry or choose Local rules.",
+    "Gemini पूरा नहीं कर पाया। फिर कोशिश करें या स्थानीय नियम चुनें।",
+    "Gemini poora nahi kar paaya. Dobara koshish karein ya local rules chunein.",
+  ],
+  UNEXPECTED: [
+    "Something went wrong on the server. Your edits are still here.",
+    "सर्वर में समस्या आई। आपके बदलाव यहीं हैं।",
+    "Server mein dikkat aayi. Aapke badlaav yahin hain.",
+  ],
 };
 export function requestError(language: Language, error: unknown): string {
   const t = ui(language);
   if (!(error instanceof AppError))
-    return t("Connection unavailable. Your edits are still here.", "कनेक्शन उपलब्ध नहीं है। आपके बदलाव यहीं हैं।", "Connection nahi hai. Aapke badlaav yahin hain.");
+    return t(
+      "Connection unavailable. Your edits are still here.",
+      "कनेक्शन उपलब्ध नहीं है। आपके बदलाव यहीं हैं।",
+      "Connection nahi hai. Aapke badlaav yahin hain.",
+    );
   if (error.status === 429) {
     const service = error.code === "LIVE_PROVIDER" ? "Gemini" : "Khurak";
-    return service + " · " + (error.retryAfter ? t(
-      `Request limit reached. Try again in ${error.retryAfter} seconds.`,
-      `अनुरोध सीमा पूरी हुई। ${error.retryAfter} सेकंड बाद कोशिश करें।`,
-      `Request limit poori hui. ${error.retryAfter} second baad koshish karein.`
-    ) : t("Request limit reached. Please try again later.", "सीमा पूरी हुई। थोड़ी देर बाद कोशिश करें।", "Limit poori hui. Thodi der baad koshish karein."));
+    return (
+      service +
+      " · " +
+      (error.retryAfter
+        ? t(
+            `Request limit reached. Try again in ${error.retryAfter} seconds.`,
+            `अनुरोध सीमा पूरी हुई। ${error.retryAfter} सेकंड बाद कोशिश करें।`,
+            `Request limit poori hui. ${error.retryAfter} second baad koshish karein.`,
+          )
+        : t(
+            "Request limit reached. Please try again later.",
+            "सीमा पूरी हुई। थोड़ी देर बाद कोशिश करें।",
+            "Limit poori hui. Thodi der baad koshish karein.",
+          ))
+    );
   }
   if (error.code === "LIVE_UNAVAILABLE" || error.code === "REVIEW_BLOCKED")
     return translatedMessage(language, error.message);
-  const aliases: Record<string,string> = {
-    INVALID_ROWS:"INVALID_REQUEST", INVALID_JSON:"INVALID_REQUEST", TOO_LARGE:"INVALID_REQUEST",
-    INVALID_STATE:"STALE_REVISION", INVALID_EXTRACTION:"LOCAL_CLARIFY", UNREPRESENTED:"LOCAL_CLARIFY",
-    UNACCOUNTED_SOURCE:"LOCAL_CLARIFY", LIVE_TIMEOUT:"LIVE_PROVIDER", LIVE_OFFLINE:"LIVE_PROVIDER"
+  const aliases: Record<string, string> = {
+    INVALID_ROWS: "INVALID_REQUEST",
+    INVALID_JSON: "INVALID_REQUEST",
+    TOO_LARGE: "INVALID_REQUEST",
+    INVALID_STATE: "STALE_REVISION",
+    INVALID_EXTRACTION: "LOCAL_CLARIFY",
+    UNREPRESENTED: "LOCAL_CLARIFY",
+    UNACCOUNTED_SOURCE: "LOCAL_CLARIFY",
+    LIVE_TIMEOUT: "LIVE_PROVIDER",
+    LIVE_OFFLINE: "LIVE_PROVIDER",
   };
-  return t(...(apiErrors[error.code] ?? apiErrors[aliases[error.code]] ?? apiErrors.UNEXPECTED));
+  return t(
+    ...(apiErrors[error.code] ??
+      apiErrors[aliases[error.code]] ??
+      apiErrors.UNEXPECTED),
+  );
 }

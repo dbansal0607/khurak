@@ -12,10 +12,12 @@ flowchart TD
   D --> R["CHECK · evidence, package comparison and editable occurrences"]
   L --> R
   G --> R
+  R --> F["Exact licensed package reference or optional actual photo"]
+  F --> V
   R --> V["Server verifies current review and freezes patient wording"]
   V --> DB[("SQLite volume or optional Turso")]
   DB --> P["Atomic publication · anonymous seven-day URL"]
-  P --> H["BHEJO · one matching printed label per medicine"]
+  P --> H["BHEJO · labels or A4 medicine timetable"]
   H --> W["Manual WhatsApp handoff on public HTTPS"]
   P --> C["Patient wallet · one card per package"]
   C --> A["Installed voice / optional Sarvam"]
@@ -28,6 +30,7 @@ flowchart TD
 | Capture and extraction | The server keeps the original text. All three extraction modes return stable medicine IDs, explicit occurrence fields and private supporting evidence. |
 | Verification | Zod validates submitted fields. Server-side checks cover missing and duplicate times, invalid quantities, identity conflicts, PRN requirements, explicit frequency, correction reasons and package matches. |
 | Storage | The Node libSQL client uses a local file under Docker or a configured remote database. Drafts use hashed editor capabilities. Card lookup uses a 256-bit random token stored with the published record. Every read enforces expiry. |
+| Photos | CHECK searches a permitted catalog for the reviewed identity. A reference ID is resolved again by the server. Uploaded WebP bytes are bound to draft, row and package identity. Publication grants access through the photo URL for the card lifetime. [Catalog and attribution](REFERENCE_IMAGES.md) |
 | Publication | A transaction compares the live revision, inserts the approved public projection once and records its token on the private draft. Draft lifetime begins at creation. The card’s separate seven days begin at publication. |
 | Patient client | Server-rendered instructions survive missing speech APIs and disabled scripts. The optional journal and reminders run only on the patient route. The browser stores pseudonymous dates and settings. |
 | External providers | Flow or browser recognition delivers text. Optional Gemini receives fictional transcripts. Optional Sarvam receives one server-derived instruction. Provider credentials stay server-side. |

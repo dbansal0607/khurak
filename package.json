@@ -7,6 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "node scripts/test.mjs",
+    "lint": "oxlint --deny-warnings app components lib e2e tests scripts",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test"
   },
@@ -16,6 +17,7 @@
     "next": "^16.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "sharp": "0.35.5",
     "zod": "^4.2.0"
   },
   "devDependencies": {
@@ -24,6 +26,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "oxlint": "1.29.0",
     "tailwindcss": "^4.1.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0"

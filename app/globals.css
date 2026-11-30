@@ -1001,24 +1001,39 @@ input::placeholder {
     padding: 14px;
   }
 }
+.textarea-tools .voice-tool {
+  min-width: 0;
+}
+.textarea-tools .voice-tool small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 @media print {
   @page {
     size: A4;
     margin: 12mm;
   }
-  body {
+  body:has([data-print-surface]) {
     background: white !important;
+    color: black;
   }
-  body * {
-    visibility: hidden !important;
+  body:has([data-print-surface])
+    *:not(:has([data-print-surface])):not([data-print-surface]):not(
+      [data-print-surface] *
+    ) {
+    display: none !important;
   }
-  .label-sheet,
-  .label-sheet * {
-    visibility: visible !important;
+  body:has([data-print-surface]) :is(.wrap, .editor-grid, .stack, .panel) {
+    display: block;
+    position: static;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    box-shadow: none;
   }
-  .label-sheet {
-    position: absolute;
-    inset: 0 auto auto 0;
+  [data-print-surface="labels"] {
     display: grid;
     grid-template-columns: repeat(2, 80mm);
     gap: 4mm;
@@ -1032,43 +1047,10 @@ input::placeholder {
     color: black;
   }
   .print-label .marker {
+    background: white;
     border: 1px solid black;
   }
   .print-label .marker b {
     color: black !important;
-  }
-  .hero,
-  .steps,
-  .top,
-  .footer,
-  .share-box,
-  .patient-card,
-  .skip {
-    display: none !important;
-  }
-}
-.textarea-tools .voice-tool {
-  min-width: 0;
-}
-.textarea-tools .voice-tool small {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-@media print {
-  body:has(.label-sheet)
-    *:not(:has(.label-sheet)):not(.label-sheet):not(.label-sheet *) {
-    display: none !important;
-  }
-  body:has(.label-sheet) :is(.wrap, .editor-grid, .stack, .panel) {
-    position: static;
-    display: block;
-    width: 100%;
-    padding: 0;
-    margin: 0;
-    border: 0;
-    box-shadow: none;
-  }
-  .label-sheet {
-    position: static;
   }
 }

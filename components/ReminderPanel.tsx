@@ -49,13 +49,11 @@ export function ReminderPanel({ card, state, language, clocks }: Props) {
     <section className={styles.reminders}>
       <h3>
         <Bell aria-hidden="true" />
-        {t("Dose reminders", "खुराक के अनुस्मारक", "Dose reminders")}
+        {t("Dose reminders")}
       </h3>
       <p>
         {t(
           "Keep this page open. Reminders follow the reviewed clock times on this device.",
-          "पेज खुला रखें। अनुस्मारक इस डिवाइस पर जाँचे हुए समय पर मिलते हैं।",
-          "Page khula rakhein. Reminders is device par jaanche hue samay par milte hain.",
         )}
       </p>
       <label>
@@ -64,36 +62,22 @@ export function ReminderPanel({ card, state, language, clocks }: Props) {
           checked={prefs.enabled}
           onChange={(e) => prefer({ enabled: e.target.checked })}
         />
-        {t(
-          "Enable in-app reminders",
-          "कार्ड पर अनुस्मारक चालू करें",
-          "Card par reminders chalu karein",
-        )}
+        {t("Enable in-app reminders")}
       </label>
       {prefs.enabled && (
         <>
           <label>
-            {t("When to remind me", "कब याद दिलाएँ", "Kab yaad dilaayein")}
+            {t("When to remind me")}
             <select
               value={prefs.cadence}
               onChange={(e) => prefer({ cadence: e.target.value as Cadence })}
             >
-              <option value="at">
-                {t("At the dose time", "तय समय पर", "Tay samay par")}
-              </option>
+              <option value="at">{t("At the dose time")}</option>
               <option value="five">
-                {t(
-                  "5 minutes before and at dose time",
-                  "5 मिनट पहले और तय समय पर",
-                  "5 minute pehle aur tay samay par",
-                )}
+                {t("5 minutes before and at dose time")}
               </option>
               <option value="quarter">
-                {t(
-                  "15, 10, 5 minutes before and at dose time",
-                  "15, 10, 5 मिनट पहले और तय समय पर",
-                  "15, 10, 5 minute pehle aur tay samay par",
-                )}
+                {t("15, 10, 5 minutes before and at dose time")}
               </option>
             </select>
           </label>
@@ -104,25 +88,11 @@ export function ReminderPanel({ card, state, language, clocks }: Props) {
             onClick={state.toggleNotifications}
           >
             {prefs.notifications
-              ? t(
-                  "Turn off device notifications",
-                  "डिवाइस सूचनाएँ बंद करें",
-                  "Device notifications band karein",
-                )
-              : t(
-                  "Enable device notifications",
-                  "डिवाइस सूचनाएँ चालू करें",
-                  "Device notifications chalu karein",
-                )}
+              ? t("Turn off device notifications")
+              : t("Enable device notifications")}
           </button>
           {state.notice && <p role="status">{state.notice}</p>}
-          <h4>
-            {t(
-              "Upcoming reminders",
-              "आने वाले अनुस्मारक",
-              "Aane wale reminders",
-            )}
-          </h4>
+          <h4>{t("Upcoming reminders")}</h4>
           {events.length ? (
             <ul>
               {events.map((r) => (
@@ -133,13 +103,7 @@ export function ReminderPanel({ card, state, language, clocks }: Props) {
               ))}
             </ul>
           ) : (
-            <p>
-              {t(
-                "No upcoming reminders on this card.",
-                "इस कार्ड पर कोई अगला अनुस्मारक नहीं है।",
-                "Is card par koi agla reminder nahi hai.",
-              )}
-            </p>
+            <p>{t("No upcoming reminders on this card.")}</p>
           )}
         </>
       )}
@@ -148,32 +112,21 @@ export function ReminderPanel({ card, state, language, clocks }: Props) {
           if (!e.currentTarget.open) setDemo(null);
         }}
       >
-        <summary>
-          {t(
-            "Try a reminder demonstration",
-            "अनुस्मारक का डेमो देखें",
-            "Reminder ka demo dekhein",
-          )}
-        </summary>
+        <summary>{t("Try a reminder demonstration")}</summary>
         <p>
           {t(
             "A fictional 14:00 dose, fast-forwarded. Your records and settings stay private.",
-            "काल्पनिक 14:00 बजे की खुराक का तेज़ डेमो। आपके रिकॉर्ड अलग रहते हैं।",
-            "Kalpanik 14:00 ki dose ka tez demo. Aapke records alag rehte hain.",
           )}
         </p>
         <button
           className="secondary"
           onClick={() => setDemo(demo !== null && demo < 3 ? null : 0)}
         >
-          {demo !== null && demo < 3
-            ? t("Stop demo", "डेमो रोकें", "Demo rokein")
-            : t("Play demo", "डेमो चलाएँ", "Demo chalaayein")}
+          {demo !== null && demo < 3 ? t("Stop demo") : t("Play demo")}
         </button>
         {demo !== null && (
           <p role="status">
-            {t("Demo reminder", "डेमो अनुस्मारक", "Demo reminder")} ·{" "}
-            {["13:45", "13:50", "13:55", "14:00"][demo]}
+            {t("Demo reminder")} · {["13:45", "13:50", "13:55", "14:00"][demo]}
           </p>
         )}
       </details>

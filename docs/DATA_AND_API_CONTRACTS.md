@@ -2,11 +2,17 @@
 
 The extraction endpoint accepts `{ revision, mode: "local" }`. It uses the same owner, revision and review state machine as `demo` and `gemini`. `422 LOCAL_CLARIFY` leaves the saved transcript intact. Private evidence may include `expectedFrequency` and `identityConflict`. The server enforces both at verification and publication.
 
-Draft creation and transcript replacement accept an optional `language` of `hi`, `en` or `hinglish`. A new draft defaults to Hindi. Replacing a transcript clears its extraction and approval. Published JSON carries the reviewed locale, a publication timestamp and each medicine’s reviewed duration in days (empty when unspecified). Previous `hi-IN` cards remain readable. A verified legacy draft can publish after the server compares its original snapshot to an equivalent Hindi projection. Existing SQLite tables require no migration.
+Draft creation and transcript replacement accept an optional `language` of `hi`, `en` or `hinglish`. A new draft defaults to Hindi. Replacing a transcript clears its extraction and approval. Published JSON carries the reviewed locale, a publication timestamp and each medicine’s reviewed duration in days (empty when unspecified). Previous `hi-IN` cards remain readable. A verified legacy draft can publish after the server compares its original snapshot to an equivalent Hindi projection. Existing records keep their original format. Startup creates the additional package_photos table idempotently.
 
 The shared Zod schemas, TypeScript types and public-card projection live in [lib/domain.ts](../lib/domain.ts). All timestamps in this implementation are UTC Unix **milliseconds**. Revisions start at one and increase on persistent updates. Clinical data is fictional.
 
 **November repair.** The browser now preserves HTTP status, machine-readable error code and Retry-After. A fixed-window 429 from Khurak reports the remaining seconds for that specific bucket. Custom local extraction allows 60 attempts per owner per ten-minute window. Gemini keeps its separate owner and global limits. Local grammar supports evening as an independent named period, timing-first clauses and unresolved unfamiliar package names. Bare numeric label suffixes remain literal.
+
+## Package photos and languages
+
+Draft create and transcript updates accept `interfaceLanguage`, `speechLanguage` and `language` (patient display). All use the same three language codes. Old drafts follow their saved patient language.
+
+An owner sends a same-origin POST to `/api/package-photos` with action, draftId, revision, rowId and reviewed identity. Lookup returns provisional licensed candidates. Upload accepts bounded base64, decodes and re-encodes the image, and returns a random ID. CHECK submits only a photo kind and ID with its review. Verification resolves it against the exact reviewed identity. Before publication only the owner can read an upload at `/api/package-photos/[id]`. The published photo URL acts as a bearer capability until expiry. Version 2 patient projections include a confirmed photo when present, structured food text and per-occurrence quantity for printing. A failed optional lookup or upload leaves the prescription intact.
 
 ## Four records with different readers
 

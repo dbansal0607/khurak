@@ -17,9 +17,14 @@ test("seven-day lifetimes, owner isolation, versioned verification, idempotent p
   const clock = t.mock.method(Date, "now", () => start);
   const db = await store.getDb();
   t.after(() => db.close());
-  await store.quota("test-characters","global",10,60000,6);
-  await assert.rejects(store.quota("test-characters","global",10,60000,5),/limit/);
-  await store.quota("test-characters","global",10,60000,4);
+  await store.quota("test-characters", "global", 10, 60000, 6);
+  clock.mock.mockImplementation(() => start + 15500);
+  await assert.rejects(store.quota("test-characters", "global", 10, 60000, 5), {
+    status: 429,
+    retryAfter: 45,
+  });
+  clock.mock.mockImplementation(() => start);
+  await store.quota("test-characters", "global", 10, 60000, 4);
   let d = await store.createDraft(owner, samples[4].text);
   assert.equal(d.expiresAt, start + WEEK);
   await assert.rejects(store.getDraft(d.id, store.secret()), /unavailable/);
@@ -60,13 +65,26 @@ test("seven-day lifetimes, owner isolation, versioned verification, idempotent p
     1,
   );
   let legacy = await store.createDraft(owner, samples[4].text);
-  legacy = await store.saveExtraction(legacy, owner, extractDemo(legacy.transcript));
+  legacy = await store.saveExtraction(
+    legacy,
+    owner,
+    extractDemo(legacy.transcript),
+  );
   legacy = await store.saveReview(legacy, owner, review);
   legacy = await store.verify(legacy, owner);
   delete legacy.language;
   legacy.verified!.locale = "hi-IN";
-  for (const m of legacy.verified!.medicines) delete m.days;
-  await second.execute({sql: "UPDATE drafts SET data=? WHERE id=?", args: [JSON.stringify(legacy), legacy.id]});
+  delete legacy.verified!.projectionVersion;
+  for (const m of legacy.verified!.medicines) {
+    delete m.days;
+    delete m.foodLabel;
+    delete m.notes;
+    for (const occurrence of m.instructions) delete occurrence.quantity;
+  }
+  await second.execute({
+    sql: "UPDATE drafts SET data=? WHERE id=?",
+    args: [JSON.stringify(legacy), legacy.id],
+  });
   const upgraded = await store.publish(legacy.id, owner, legacy.revision);
   const migrated = await store.getCard(upgraded.cardToken!);
   assert.equal(migrated?.locale, "hi");

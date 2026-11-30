@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   Bell,
   Check,
@@ -12,7 +13,14 @@ import {
   Sunrise,
   Sunset,
 } from "lucide-react";
-import { markers, shapeLabel, spokenLine, timingLabel, type Card } from "@/lib/domain";
+import {
+  markers,
+  shapeLabel,
+  spokenLine,
+  timingLabel,
+  type Card,
+} from "@/lib/domain";
+import { ui } from "@/lib/ui-copy";
 import { languageOf, pick, type Language } from "@/lib/language";
 import {
   futureClocks,
@@ -21,6 +29,8 @@ import {
 } from "@/lib/tracking";
 import { Listen } from "./Speech";
 import { ReminderPanel } from "./ReminderPanel";
+import { PackagePhoto } from "./PackagePhoto";
+import { patientCopy } from "./patient-copy";
 import { useDoseJournal } from "./useDoseJournal";
 import styles from "./Wallet.module.css";
 
@@ -85,14 +95,19 @@ export function PatientCard({
   trackingId?: string;
 }) {
   const language = languageOf(card.locale);
-  const t = (en: string, hi: string, hinglish: string) =>
-    pick(language, en, hi, hinglish);
+  const t = ui(language);
   const state = useDoseJournal(
     card,
     preview ? undefined : trackingId,
     language,
   );
   const { journal, now } = state;
+  const [celebration, setCelebration] = useState<string | null>(null);
+  useEffect(() => {
+    if (!celebration) return;
+    const timer = window.setTimeout(() => setCelebration(null), 800);
+    return () => window.clearTimeout(timer);
+  }, [celebration]);
   const date = now === null ? null : new Date(now);
   const clocks =
     now === null
@@ -103,32 +118,16 @@ export function PatientCard({
   );
   const mode =
     card.mode === "demo"
-      ? t("Demo mode", "डेमो मोड", "Demo mode")
+      ? t("Demo mode")
       : card.mode === "gemini"
         ? "Gemini"
-        : t("Local extraction", "स्थानीय निष्कर्षण", "Local extraction");
-  const thanks = t(
-    "Thank you for recording your dose.",
-    "शाबाश! आपने अपनी खुराक लेने की पुष्टि की है।",
-    "Shabash! Aapne apni dose lene ki pushti ki hai.",
-  );
+        : t("Local extraction");
+  const thanks = t("Thank you for recording your dose.");
   if (now !== null && now >= card.expiresAt) {
     return (
       <article className="patient-card">
-        <h2>
-          {t(
-            "This card has expired",
-            "इस कार्ड की अवधि समाप्त हो गई है",
-            "Is card ki avadhi khatam ho gayi hai",
-          )}
-        </h2>
-        <p>
-          {t(
-            "Ask the pharmacist for a fresh card.",
-            "फ़ार्मासिस्ट से नया कार्ड माँगें।",
-            "Pharmacist se naya card maangein.",
-          )}
-        </p>
+        <h2>{t("This card has expired")}</h2>
+        <p>{t("Ask the pharmacist for a fresh card.")}</p>
       </article>
     );
   }
@@ -140,21 +139,15 @@ export function PatientCard({
       <div className={styles.intro}>
         <div>
           <span className={styles.provenance}>
-            {mode} · {t("English", "हिन्दी", "Hinglish")}
+            {mode} · {t("English")}
           </span>
-          <h2>
-            {t("Your medicine card", "आपका दवा कार्ड", "Aapka dawai card")}
-          </h2>
+          <h2>{t("Your medicine card")}</h2>
         </div>
-        {lines.length > 0 && (
+        {!preview && lines.length > 0 && (
           <Listen
             language={language}
             lines={lines}
-            label={t(
-              "Listen to all instructions",
-              "सभी निर्देश सुनिए",
-              "Saare nirdesh suniye",
-            )}
+            label={t("Listen to all instructions")}
           />
         )}
       </div>
@@ -170,10 +163,7 @@ export function PatientCard({
       )}
       {state.alerts.length > 0 && (
         <aside className={styles.alert} role="status">
-          <Bell aria-hidden="true" />{" "}
-          <strong>
-            {t("Dose reminder", "खुराक का अनुस्मारक", "Dose reminder")}
-          </strong>
+          <Bell aria-hidden="true" /> <strong>{t("Dose reminder")}</strong>
           {state.alerts.map((r) => {
             const m = card.medicines.find((v) => v.number === r.number)!;
             return (
@@ -183,7 +173,7 @@ export function PatientCard({
             );
           })}
           <button type="button" className="secondary" onClick={state.dismiss}>
-            {t("Dismiss", "बंद करें", "Band karein")}
+            {t("Dismiss")}
           </button>
         </aside>
       )}
@@ -195,25 +185,35 @@ export function PatientCard({
           <section
             key={m.number}
             className={styles.medicine}
+            style={
+              { "--package-accent": markers[m.number - 1][3] } as CSSProperties
+            }
             aria-label={m.name}
           >
             <header className={styles.identity}>
-              <Marker number={m.number} language={language} />
-              <h3>
-                {m.name ||
-                  t(
-                    "Medicine name pending",
-                    "दवा का नाम भरना बाकी है",
-                    "Dawai ka naam baaki hai",
-                  )}
-              </h3>
-              {m.strength && <p className={styles.strength}>{m.strength}</p>}
+              <div className={styles.identityText}>
+                <Marker number={m.number} language={language} />
+                <h3>{m.name || t("Medicine name pending")}</h3>
+                {m.strength && <p className={styles.strength}>{m.strength}</p>}
+              </div>
+              <PackagePhoto medicine={m} language={language} />
             </header>
+            {(m.foodLabel || m.days) && (
+              <div className={styles.medicineFacts}>
+                {m.foodLabel && <p>{m.foodLabel}</p>}
+                {m.days && (
+                  <p>
+                    {m.days}{" "}
+                    {patientCopy(language, m.days === "1" ? "day" : "days")}
+                  </p>
+                )}
+              </div>
+            )}
             {next && (
               <p className={styles.next}>
                 <Clock3 aria-hidden="true" />
                 <span>
-                  {t("Next scheduled time", "अगला तय समय", "Agla tay samay")}{" "}
+                  {t("Next scheduled time")}{" "}
                   <strong>
                     {patientDate(next.at, language, {
                       day: "numeric",
@@ -229,34 +229,18 @@ export function PatientCard({
             {m.instructions.map((d, i) => {
               const Icon = icons[d.section];
               const title = d.time
-                ? d.time + t("", " बजे", " baje")
+                ? d.time + t("")
                 : timingLabel(d.section, language);
               const taken = date
                 ? journal?.taken(occurrenceId(date, m.number, i))
                 : null;
               const status = taken
-                ? t(
-                    "Reported taken",
-                    "लेने की पुष्टि दर्ज",
-                    "Lene ki pushti darj",
-                  )
+                ? t("Reported taken")
                 : d.section === "prn"
-                  ? t(
-                      "Only as directed",
-                      "बताई गई शर्त पर",
-                      "Bataayi gayi shart par",
-                    )
+                  ? t("Only as directed")
                   : trackToday
-                    ? t(
-                        "No entry yet today",
-                        "आज अभी दर्ज नहीं",
-                        "Aaj abhi darj nahi",
-                      )
-                    : t(
-                        "Reviewed schedule",
-                        "जाँचा गया समय",
-                        "Jaancha gaya samay",
-                      );
+                    ? t("No entry yet today")
+                    : t("Reviewed schedule");
               return (
                 <div key={i} className={"dose-card " + styles.dose}>
                   <div className={styles.doseHead}>
@@ -270,64 +254,84 @@ export function PatientCard({
                     </span>
                   </div>
                   <p className={styles.direction}>
-                    {d.text ||
-                      t(
-                        "Directions need review.",
-                        "निर्देश की जाँच बाकी है।",
-                        "Nirdesh ki jaanch baaki hai.",
-                      )}
+                    {(d.section !== "prn" && d.quantity
+                      ? d.quantity
+                      : d.text) || t("Directions need review.")}
                   </p>
-                  <Listen
-                    lines={[spokenLine(m, d, language)]}
-                    language={language}
-                    cloud={
-                      cloudToken
-                        ? { token: cloudToken, number: m.number, occurrence: i }
-                        : undefined
-                    }
-                  />
+                  {!preview && (
+                    <Listen
+                      lines={[spokenLine(m, d, language)]}
+                      language={language}
+                      cloud={
+                        cloudToken
+                          ? {
+                              token: cloudToken,
+                              number: m.number,
+                              occurrence: i,
+                            }
+                          : undefined
+                      }
+                    />
+                  )}
                   {trackToday && d.section !== "prn" && (
                     <div className={styles.completion}>
                       <label>
                         <input
                           type="checkbox"
                           checked={!!taken}
-                          onChange={(e) =>
-                            state.mark(m, i, e.target.checked, date)
-                          }
+                          onChange={(e) => {
+                            const newlyRecorded = state.mark(
+                              m,
+                              i,
+                              e.target.checked,
+                              date,
+                            );
+                            setCelebration(
+                              newlyRecorded && journal.persistent
+                                ? occurrenceId(date, m.number, i)
+                                : null,
+                            );
+                          }}
                         />
-                        {t(
-                          "I took this dose",
-                          "मैंने दवाई ले ली",
-                          "Maine dawai le li",
-                        )}
+                        {t("I took this dose")}
                       </label>
                       {taken && (
                         <div className={styles.receipt}>
+                          {date &&
+                            celebration === occurrenceId(date, m.number, i) && (
+                              <div
+                                className={styles.celebration}
+                                aria-hidden="true"
+                                data-dose-burst
+                              >
+                                <Check size={22} />
+                                {[0, 1, 2, 3, 4, 5].map((n) => (
+                                  <i
+                                    key={n}
+                                    style={
+                                      {
+                                        "--angle": n * 60 + "deg",
+                                      } as CSSProperties
+                                    }
+                                  />
+                                ))}
+                              </div>
+                            )}
                           <p role="status">{thanks}</p>
                           <p>
-                            {t("Recorded at", "दर्ज समय", "Darj samay")}{" "}
+                            {t("Recorded at")}{" "}
                             <time dateTime={new Date(taken).toISOString()}>
                               {patientDate(taken, language, {
                                 hour: "2-digit",
                                 minute: "2-digit",
                               })}
                             </time>{" "}
-                            ·{" "}
-                            {t(
-                              "Uncheck to undo.",
-                              "सुधारने के लिए निशान हटाएँ।",
-                              "Sudhaarne ke liye tick hataayein.",
-                            )}
+                            · {t("Uncheck to undo.")}
                           </p>
                           <Listen
                             lines={[thanks]}
                             language={language}
-                            label={t(
-                              "Hear confirmation",
-                              "पुष्टि सुनिए",
-                              "Pushti suniye",
-                            )}
+                            label={t("Hear confirmation")}
                           />
                         </div>
                       )}
@@ -339,20 +343,15 @@ export function PatientCard({
             <details className={styles.details}>
               <summary>
                 <Fingerprint aria-hidden="true" />
-                {t("Package details", "पैकेट का मिलान", "Packet ka milaan")}
+                {t("Package details")}
                 <ChevronDown size={18} aria-hidden="true" />
               </summary>
-              <p>
-                {t(
-                  "Match this number and shape on the printed package label.",
-                  "पैकेट पर छपे लेबल से यह नंबर और आकार मिलाएँ।",
-                  "Packet ke printed label se yeh number aur aakaar milaayein.",
-                )}
-              </p>
+              <p>{patientCopy(language, "match")}</p>
               <Marker number={m.number} language={language} />{" "}
               <strong>
                 {m.name} {m.strength}
               </strong>
+              {m.notes && <p className={styles.direction}>{m.notes}</p>}
             </details>
           </section>
         );
@@ -369,13 +368,9 @@ export function PatientCard({
             {journal.persistent
               ? t(
                   "Checkmarks and reminder settings stay in this browser. Other devices and your pharmacist cannot see them.",
-                  "निशान और अनुस्मारक इसी ब्राउज़र में रहते हैं। दूसरे डिवाइस और आपके फ़ार्मासिस्ट इन्हें नहीं देख सकते।",
-                  "Tick aur reminder settings isi browser mein rehte hain. Doosre devices aur aapke pharmacist inhein nahi dekh sakte.",
                 )
               : t(
                   "Browser storage is unavailable. Checkmarks and settings last for this open page only.",
-                  "ब्राउज़र में सहेजना उपलब्ध नहीं है। निशान और सेटिंग्स केवल यह पेज खुला रहने तक रहेंगी।",
-                  "Browser mein save nahi ho raha. Tick aur settings sirf yeh page khula rehne tak rahengi.",
                 )}
           </p>
         </>
@@ -383,18 +378,12 @@ export function PatientCard({
       {card.pharmacistPhone && (
         <a className="primary" href={"tel:" + card.pharmacistPhone}>
           <Phone size={21} aria-hidden="true" />
-          {t(
-            "Call the pharmacist",
-            "फ़ार्मासिस्ट को फ़ोन करें",
-            "Pharmacist ko phone karein",
-          )}
+          {t("Call the pharmacist")}
         </a>
       )}
       <p className={styles.privacy}>
         {t(
           "Fictional demonstration. Check the prescription and medicine package with your pharmacist.",
-          "काल्पनिक उदाहरण। पर्चे और दवा के पैकेट की जाँच अपने फ़ार्मासिस्ट से कराएँ।",
-          "Kalpanik misaal. Parche aur dawai ke packet ki jaanch apne pharmacist se karaayein.",
         )}
       </p>
     </article>

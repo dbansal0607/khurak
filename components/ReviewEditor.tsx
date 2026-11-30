@@ -28,6 +28,8 @@ import { modeName, requestError, translatedMessage, ui } from "@/lib/ui-copy";
 import { draftRequest } from "@/lib/client";
 import { Workspace } from "./Workspace";
 import { Marker, PatientCard } from "./PatientCard";
+import { identityKey } from "@/lib/package-identity";
+import { ReviewPhoto } from "./ReviewPhoto";
 import { DictateButton } from "./Speech";
 import { useContacts } from "./ContactContext";
 import styles from "./ReviewEditor.module.css";
@@ -35,7 +37,7 @@ import styles from "./ReviewEditor.module.css";
 export function ReviewEditor({ initial }: { initial: Draft }) {
   const router = useRouter(),
     contacts = useContacts();
-  const language = languageOf(initial.language),
+  const language = languageOf(initial.interfaceLanguage ?? initial.language),
     t = ui(language);
   const [draft, setDraft] = useState(initial);
   const [review, setReview] = useState<Review>(() => ({
@@ -44,8 +46,8 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
       initial.review!.pharmacistPhone ||
       (contacts.draftId === initial.id ? contacts.pharmacist : ""),
   }));
-  const [signed, setSigned] = useState(false),
-    [busy, setBusy] = useState(false),
+  const [listening, setListening] = useState(false);
+  const [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const extraction = draft.extraction!;
   const issues = issuesFor(extraction, {
@@ -57,38 +59,34 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
 
   function change(next: Review) {
     setReview(next);
-    setSigned(false);
     setMessage("");
   }
   function edit(index: number, patch: Partial<Medicine>, clinical = true) {
-    change({
-      ...review,
-      rows: review.rows.map((m, i) =>
-        i === index
-          ? {
-              ...m,
-              ...(clinical ? { matched: false, reason: "" } : {}),
-              ...patch,
-            }
-          : m,
-      ),
-    });
+    setMessage("");
+    setReview((previous) => ({
+      ...previous,
+      rows: previous.rows.map((medicine, i) => {
+        if (i !== index) return medicine;
+        const next = {
+          ...medicine,
+          ...(clinical ? { matched: false, reason: "" } : {}),
+          ...patch,
+        };
+        if (identityKey(medicine) !== identityKey(next)) {
+          delete next.photoChoice;
+          delete next.confirmedName;
+        }
+        return next;
+      }),
+    }));
   }
   async function action(kind: "save" | "verify" | "publish") {
-    if (busy) return;
-    if (kind === "verify" && (!signed || issues.length)) {
+    if (busy || listening) return;
+    if (kind === "verify" && issues.length) {
       setMessage(
         issues.length
-          ? t(
-              "Review the highlighted items first.",
-              "पहले चिन्हित विवरण जाँचें।",
-              "Pehle nishaan lage vivaran jaanchein.",
-            )
-          : t(
-              "Confirm your review before signing.",
-              "जाँच पूरी होने की पुष्टि करें।",
-              "Jaanch poori hone ki pushti karein.",
-            ),
+          ? t("Review the highlighted items first.")
+          : t("Confirm your review before signing."),
       );
       return;
     }
@@ -123,10 +121,7 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
           revision: current.revision,
         });
         router.push("/bhejo/" + draft.id);
-      } else
-        setMessage(
-          t("Review saved.", "बदलाव सहेजे गए।", "Badlaav save ho gaye."),
-        );
+      } else setMessage(t("Review saved."));
     } catch (e) {
       setMessage(requestError(language, e));
     } finally {
@@ -138,11 +133,9 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
     <Workspace
       step={1}
       language={language}
-      title={t("Check each medicine", "हर दवा जाँचें", "Har dawai jaanchein")}
+      title={t("Check each medicine")}
       intro={t(
         "Compare the package and fictional prescription, then check the wording your patient will receive.",
-        "पैक और काल्पनिक पर्चे का मिलान करें, फिर मरीज़ को दिखने वाले निर्देश जाँचें।",
-        "Pack aur kalpanik parchi ka milaan karein, phir patient ko dikhne wale nirdesh jaanchein.",
       )}
     >
       <fieldset className={styles.editor} disabled={busy}>
@@ -152,27 +145,30 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
               <div className={styles.heading}>
                 <h2>
                   <FileText size={20} />
-                  {t("Original transcript", "मूल निर्देश", "Mool nirdesh")}
+                  {t("Original transcript")}
                 </h2>
                 <span className="mode-label">
                   {modeName(language, extraction.mode)}
                 </span>
               </div>
-              <blockquote>{draft.transcript}</blockquote>
+              <details>
+                <summary>{t("Compare original wording")}</summary>
+                <blockquote>{draft.transcript}</blockquote>
+              </details>
               <Link href={"/?draft=" + draft.id}>
-                {t(
-                  "Edit transcript in BOLO",
-                  "बोलो में निर्देश बदलें",
-                  "Bolo mein nirdesh badlein",
-                )}
+                {t("Edit transcript in BOLO")}
               </Link>
             </section>
             {review.rows.map((row, i) => (
               <MedicineEditor
                 key={row.id}
+                draftId={draft.id}
+                revision={draft.revision}
                 row={row}
                 number={i + 1}
                 language={language}
+                speechLanguage={initial.speechLanguage ?? language}
+                onDictationChange={setListening}
                 evidence={extraction.evidence[i]}
                 expanded={expanded === row.id}
                 toggle={() => setExpanded(expanded === row.id ? null : row.id)}
@@ -190,22 +186,15 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
             ))}
             <section className={"panel " + styles.compact}>
               <details>
-                <summary>
-                  {t(
-                    "Patient preview and read-back",
-                    "मरीज़ का कार्ड देखें और सुनें",
-                    "Patient ka card dekhein aur sunein",
-                  )}
-                </summary>
-                <p>
-                  {t(
-                    "Read each dose exactly as the patient will see it.",
-                    "हर खुराक उसी तरह जाँचें जैसे मरीज़ उसे पढ़ेगा।",
-                    "Har khurak waise hi jaanchein jaise patient use padhega.",
-                  )}
-                </p>
+                <summary>{t("Patient preview and read-back")}</summary>
+                <p>{t("Read each dose exactly as the patient will see it.")}</p>
                 <PatientCard
-                  card={makeCard(review, extraction.mode, 0, language)}
+                  card={makeCard(
+                    review,
+                    extraction.mode,
+                    0,
+                    languageOf(initial.language),
+                  )}
                   preview
                 />
               </details>
@@ -216,25 +205,17 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
               <span className="tile">
                 <ClipboardCheck />
               </span>
-              <h2>
-                {t("Review status", "जाँच की स्थिति", "Jaanch ki sthiti")}
-              </h2>
+              <h2>{t("Review status")}</h2>
             </div>
             <p>
-              {review.rows.length} {t("medicines", "दवाएँ", "dawaiyaan")} ·{" "}
-              {issues.length}{" "}
-              {t("items to check", "विवरण जाँचें", "vivaran jaanchein")}
+              {review.rows.length} {t("medicines")} · {issues.length}{" "}
+              {t("items to check")}
             </p>
             {issues.length ? (
               <details className={styles.issues} open>
                 <summary className="warn">
-                  <AlertCircle size={17} />{" "}
-                  {t(
-                    "Items to check",
-                    "जाँचने वाले विवरण",
-                    "Jaanchne wale vivaran",
-                  )}{" "}
-                  · {issues.length}
+                  <AlertCircle size={17} /> {t("Items to check")} ·{" "}
+                  {issues.length}
                 </summary>
                 <ul className="issue-list">
                   {issues.map((issue, i) => {
@@ -258,28 +239,12 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
                 </ul>
               </details>
             ) : (
-              <p className="ok">
-                {t(
-                  "All required fields are complete.",
-                  "सभी ज़रूरी विवरण पूरे हैं।",
-                  "Saare zaroori vivaran poore hain.",
-                )}
-              </p>
+              <p className="ok">{t("All required fields are complete.")}</p>
             )}
             <details className="contacts" id="phone">
-              <summary>
-                {t(
-                  "Pharmacist contact",
-                  "फ़ार्मासिस्ट का संपर्क",
-                  "Pharmacist ka contact",
-                )}
-              </summary>
+              <summary>{t("Pharmacist contact")}</summary>
               <label>
-                {t(
-                  "Callback number",
-                  "वापस फ़ोन करने का नंबर",
-                  "Callback number",
-                )}
+                {t("Callback number")}
                 <input
                   type="tel"
                   value={review.pharmacistPhone}
@@ -296,31 +261,17 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
                     change({ ...review, sharePhone: e.target.checked })
                   }
                 />
-                {t(
-                  "Show this number on the patient card.",
-                  "यह नंबर मरीज़ के कार्ड पर दिखाएँ।",
-                  "Yeh number patient ke card par dikhaayein.",
-                )}
+                {t("Show this number on the patient card.")}
               </label>
             </details>
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={signed}
-                disabled={busy}
-                onChange={(e) => setSigned(e.target.checked)}
-              />
+            <p>
               {t(
-                "I checked the dummy packages, fictional prescription and patient preview.",
-                "मैंने डेमो पैक, काल्पनिक पर्चा और मरीज़ के कार्ड का मिलान कर लिया है।",
-                "Maine demo pack, kalpanik parchi aur patient ka card milaa liya hai.",
+                "By selecting Confirm reviewed, I affirm that every instruction matches the prescription, dispensed package and patient preview.",
               )}
-            </label>
+            </p>
             <small>
               {t(
                 "This records a simulated review. It does not establish a professional credential.",
-                "यह काल्पनिक जाँच की पुष्टि है। इससे पेशेवर योग्यता प्रमाणित नहीं होती।",
-                "Yeh kalpanik jaanch ki pushti hai. Isse professional yogyata pramaanit nahi hoti.",
               )}
             </small>
             <div className="stack actions">
@@ -330,33 +281,25 @@ export function ReviewEditor({ initial }: { initial: Draft }) {
                 onClick={() => action("save")}
               >
                 <Save size={17} />
-                {t("Save edits", "बदलाव सहेजें", "Badlaav save karein")}
+                {t("Save edits")}
               </button>
               {draft.state === "VERIFIED" && !dirty ? (
                 <button
                   className="primary"
-                  disabled={busy}
+                  disabled={busy || listening}
                   onClick={() => action("publish")}
                 >
                   <Send size={17} />
-                  {t(
-                    "Publish card",
-                    "कार्ड प्रकाशित करें",
-                    "Card publish karein",
-                  )}
+                  {t("Publish card")}
                 </button>
               ) : (
                 <button
                   className="primary"
-                  disabled={busy || !signed || issues.length > 0}
+                  disabled={busy || listening || issues.length > 0}
                   onClick={() => action("verify")}
                 >
                   <ShieldCheck size={17} />
-                  {t(
-                    "Verify and publish",
-                    "जाँचकर प्रकाशित करें",
-                    "Jaanchkar publish karein",
-                  )}
+                  {t("Confirm reviewed")}
                 </button>
               )}
             </div>
@@ -380,9 +323,13 @@ type EditableText =
   | "condition"
   | "limit";
 function MedicineEditor({
+  draftId,
+  revision,
   row,
   number,
   language,
+  speechLanguage,
+  onDictationChange,
   evidence,
   needsReason,
   edit,
@@ -390,12 +337,16 @@ function MedicineEditor({
   toggle,
   blockers,
 }: {
+  draftId: string;
+  revision: number;
   expanded: boolean;
   toggle: () => void;
   blockers: number;
   row: Medicine;
   number: number;
   language: Language;
+  speechLanguage: Language;
+  onDictationChange: (active: boolean) => void;
   evidence: NonNullable<Draft["extraction"]>["evidence"][number];
   needsReason: boolean;
   edit: (patch: Partial<Medicine>, clinical?: boolean) => void;
@@ -403,28 +354,12 @@ function MedicineEditor({
   const t = ui(language);
   const [target, setTarget] = useState<EditableText>("name");
   const fieldNames: Record<EditableText, string> = {
-    name: t("Package name", "पैक का नाम", "Pack ka naam"),
-    strength: t(
-      "Strength, if stated",
-      "दवा की ताकत, यदि लिखी हो",
-      "Strength, agar likhi ho",
-    ),
-    notes: t(
-      "Patient instructions",
-      "मरीज़ के लिए निर्देश",
-      "Patient ke liye nirdesh",
-    ),
-    reason: t(
-      "What did you confirm or correct?",
-      "पर्चे से क्या मिलाया या सुधारा?",
-      "Parchi se kya milaaya ya sudhaara?",
-    ),
-    condition: t(
-      "As-needed condition",
-      "ज़रूरत पर लेने की शर्त",
-      "Zaroorat par lene ki shart",
-    ),
-    limit: t("Use limit or interval", "सीमा या अंतराल", "Seema ya antaraal"),
+    name: t("Package name"),
+    strength: t("Strength, if stated"),
+    notes: t("Patient instructions"),
+    reason: t("What did you confirm or correct?"),
+    condition: t("As-needed condition"),
+    limit: t("Use limit or interval"),
   };
   function dose(index: number, patch: Partial<Occurrence>) {
     edit({
@@ -447,26 +382,26 @@ function MedicineEditor({
     );
   }
   const unitLabels = {
-    tablet: t("tablet", "गोली", "goli"),
-    capsule: t("capsule", "कैप्सूल", "capsule"),
-    ml: t("ml", "मिलीलीटर", "ml"),
-    drop: t("drop", "बूँद", "boond"),
+    tablet: t("tablet"),
+    capsule: t("capsule"),
+    ml: t("ml"),
+    drop: t("drop"),
   };
   const timing: Record<Occurrence["when"], string> = {
-    "": t("Choose timing", "समय चुनें", "Samay chunein"),
-    morning: t("Morning", "सुबह", "Subah"),
-    afternoon: t("Afternoon", "दोपहर", "Dopahar"),
-    evening: t("Evening", "शाम", "Shaam"),
-    night: t("Night", "रात", "Raat"),
-    clock: t("Exact local time", "घड़ी का तय समय", "Ghadi ka tay samay"),
-    prn: t("As needed", "ज़रूरत पर", "Zaroorat par"),
+    "": t("Choose timing"),
+    morning: t("Morning"),
+    afternoon: t("Afternoon"),
+    evening: t("Evening"),
+    night: t("Night"),
+    clock: t("Exact local time"),
+    prn: t("As needed"),
   };
   const foodLabels: Record<Medicine["food"], string> = {
-    "": t("Unstated", "निर्देश नहीं दिया गया", "Nirdesh nahi diya gaya"),
-    empty_stomach: t("Empty stomach", "खाली पेट", "Khaali pet"),
-    before_food: t("Before food", "खाने से पहले", "Khaane se pehle"),
-    with_food: t("With food", "खाने के साथ", "Khaane ke saath"),
-    after_food: t("After food", "खाने के बाद", "Khaane ke baad"),
+    "": t("Unstated"),
+    empty_stomach: t("Empty stomach"),
+    before_food: t("Before food"),
+    with_food: t("With food"),
+    after_food: t("After food"),
   };
   const prn = row.occurrences.some((d) => d.when === "prn");
   const hasExtra = row.strength || row.food || row.days || row.notes;
@@ -474,9 +409,8 @@ function MedicineEditor({
     <section id={row.id} className={"panel medicine-editor " + styles.compact}>
       <div className="medicine-title">
         <Marker number={number} language={language} />
-        <h2>
-          {row.name || t("Unidentified package", "अज्ञात पैक", "Anjaan pack")}
-        </h2>
+        <h2>{row.name || t("Unidentified package")}</h2>
+        {row.strength && <strong>{row.strength}</strong>}
       </div>
       <div className={styles.chips}>
         {row.occurrences.map((d, i) => (
@@ -485,10 +419,15 @@ function MedicineEditor({
             {d.unit ? unitLabels[d.unit] : "?"}
           </span>
         ))}
-        {row.food && <span>{foodLabels[row.food]}</span>}
+        <span>{foodLabels[row.food]}</span>
+        {evidence.corrections.length > 0 && (
+          <span>
+            {t("Corrections")} · {evidence.corrections.length}
+          </span>
+        )}
         {row.days && (
           <span>
-            {row.days} {t("days", "दिन", "din")}
+            {row.days} {t("days")}
           </span>
         )}
       </div>
@@ -498,13 +437,49 @@ function MedicineEditor({
         aria-expanded={expanded}
         onClick={toggle}
       >
-        {blockers > 0 && <AlertCircle size={16} />}{" "}
-        {t("Edit medicine", "दवा बदलें", "Dawai badlein")} {number}
+        {blockers > 0 && <AlertCircle size={16} />} {t("Edit medicine")}{" "}
+        {number}
         {blockers > 0 && " · " + blockers}
       </button>
+      <ReviewPhoto
+        draftId={draftId}
+        revision={revision}
+        row={row}
+        language={language}
+        edit={edit}
+      />
       {expanded && (
         <div className={styles.fields}>
-          <blockquote>{evidence.quote}</blockquote>
+          <details>
+            <summary>{t("Source and corrections")}</summary>
+            <blockquote>{evidence.quote}</blockquote>
+          </details>
+          <div className={styles.quick}>
+            <span>{t("Food rule")}</span>
+            {Object.entries(foodLabels).map(([value, label]) => (
+              <button
+                type="button"
+                key={value}
+                aria-pressed={row.food === value}
+                onClick={() => edit({ food: value as Medicine["food"] })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className={styles.quick}>
+            <span>{t("Duration")}</span>
+            {["3", "5", "7", ""].map((days) => (
+              <button
+                type="button"
+                key={days}
+                aria-pressed={row.days === days}
+                onClick={() => edit({ days })}
+              >
+                {days ? days + " " + t("days") : foodLabels[""]}
+              </button>
+            ))}
+          </div>
           {[...evidence.warnings, ...evidence.corrections].map((s, i) => (
             <p key={i} className="notice">
               {translatedMessage(language, s)}
@@ -513,11 +488,7 @@ function MedicineEditor({
           {(!row.name || hasIdentityConflict(evidence)) && field("name")}
           {hasIdentityConflict(evidence) && (
             <label>
-              {t(
-                "Re-enter the checked package name to resolve the conflict",
-                "नाम का मतभेद सुलझाने के लिए सही पैक का नाम फिर लिखें",
-                "Naam ka matbhed suljhaane ke liye sahi pack ka naam phir likhein",
-              )}
+              {t("Re-enter the checked package name to resolve the conflict")}
               <input
                 value={row.confirmedName || ""}
                 maxLength={160}
@@ -528,13 +499,38 @@ function MedicineEditor({
             </label>
           )}
           <fieldset className="dose-fieldset">
-            <legend>
-              {t("Schedule and dose", "समय और खुराक", "Samay aur khurak")}
-            </legend>
+            <legend>{t("Schedule and dose")}</legend>
             {row.occurrences.map((d, i) => (
               <div className="occurrence" key={i}>
+                <div className={styles.quick}>
+                  {(["morning", "afternoon", "evening", "night"] as const).map(
+                    (when) => (
+                      <button
+                        type="button"
+                        key={when}
+                        aria-pressed={d.when === when}
+                        onClick={() => dose(i, { when, time: "" })}
+                      >
+                        {timing[when]}
+                      </button>
+                    ),
+                  )}
+                  {["1/2", "1", "2", ""].map((amount) => (
+                    <button
+                      type="button"
+                      key={amount}
+                      aria-label={
+                        t("Amount") + " " + (amount || foodLabels[""])
+                      }
+                      aria-pressed={d.amount === amount}
+                      onClick={() => dose(i, { amount })}
+                    >
+                      {amount || foodLabels[""]}
+                    </button>
+                  ))}
+                </div>
                 <label>
-                  {t("Timing", "समय", "Samay")}
+                  {t("Timing")}
                   <select
                     value={d.when}
                     onChange={(e) =>
@@ -553,7 +549,7 @@ function MedicineEditor({
                 </label>
                 {d.when === "clock" && (
                   <label>
-                    {t("Local clock time", "स्थानीय समय", "Local samay")}
+                    {t("Local clock time")}
                     <input
                       type="time"
                       value={d.time}
@@ -562,7 +558,7 @@ function MedicineEditor({
                   </label>
                 )}
                 <label>
-                  {t("Amount", "मात्रा", "Maatra")}
+                  {t("Amount")}
                   <input
                     value={d.amount}
                     maxLength={12}
@@ -571,16 +567,14 @@ function MedicineEditor({
                   />
                 </label>
                 <label>
-                  {t("Unit", "इकाई", "Unit")}
+                  {t("Unit")}
                   <select
                     value={d.unit}
                     onChange={(e) =>
                       dose(i, { unit: e.target.value as Occurrence["unit"] })
                     }
                   >
-                    <option value="">
-                      {t("Choose unit", "इकाई चुनें", "Unit chunein")}
-                    </option>
+                    <option value="">{t("Choose unit")}</option>
                     {units.map((u) => (
                       <option key={u} value={u}>
                         {unitLabels[u]}
@@ -591,11 +585,7 @@ function MedicineEditor({
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label={
-                    t("Remove dose", "खुराक हटाएँ", "Khurak hataayein") +
-                    " " +
-                    (i + 1)
-                  }
+                  aria-label={t("Remove dose") + " " + (i + 1)}
                   onClick={() =>
                     edit({
                       occurrences: row.occurrences.filter((_, j) => i !== j),
@@ -614,11 +604,7 @@ function MedicineEditor({
               }
             >
               <Plus size={16} />
-              {t(
-                "Add another dose",
-                "एक और खुराक जोड़ें",
-                "Ek aur khurak jodein",
-              )}
+              {t("Add another dose")}
             </button>
           </fieldset>
           {(prn || row.condition || row.limit) && (
@@ -628,20 +614,14 @@ function MedicineEditor({
             </div>
           )}
           <details className={styles.more} open={hasExtra ? true : undefined}>
-            <summary>
-              {t(
-                "Package details, food and duration",
-                "पैक का विवरण, भोजन और अवधि",
-                "Pack ki details, bhojan aur avadhi",
-              )}
-            </summary>
+            <summary>{t("Package details, food and duration")}</summary>
             <div className="field-grid">
               {row.name && !hasIdentityConflict(evidence) && field("name")}
               {field("strength")}
             </div>
             <div className="field-grid">
               <label>
-                {t("Food rule", "भोजन के निर्देश", "Bhojan ke nirdesh")}
+                {t("Food rule")}
                 <select
                   value={row.food}
                   onChange={(e) =>
@@ -656,11 +636,7 @@ function MedicineEditor({
                 </select>
               </label>
               <label>
-                {t(
-                  "Duration in days, if stated",
-                  "अवधि (दिन), यदि बताई हो",
-                  "Avadhi (din), agar bataayi ho",
-                )}
+                {t("Duration in days, if stated")}
                 <input
                   value={row.days}
                   maxLength={4}
@@ -671,10 +647,32 @@ function MedicineEditor({
             </div>
             {field("notes")}
           </details>
-          {needsReason && field("reason")}
+          {needsReason && (
+            <>
+              {field("reason")}
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  edit(
+                    {
+                      reason: t(
+                        "Checked against the fictional prescription and package.",
+                      ),
+                    },
+                    false,
+                  )
+                }
+              >
+                {t("Record source comparison")}
+              </button>
+            </>
+          )}
           <div className="row-dictation">
             <DictateButton
               language={language}
+              speechLanguage={speechLanguage}
+              onActiveChange={onDictationChange}
               onWords={(w) =>
                 edit(
                   {
@@ -691,8 +689,7 @@ function MedicineEditor({
               }
             />
             <small>
-              {t("Dictation field", "जिसमें बोलना है", "Dictation field")} ·{" "}
-              {fieldNames[target]}
+              {t("Dictation field")} · {fieldNames[target]}
             </small>
           </div>
         </div>

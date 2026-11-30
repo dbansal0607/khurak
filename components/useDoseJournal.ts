@@ -136,7 +136,8 @@ export function useDoseJournal(
     checked: boolean,
     displayedDate: Date,
   ) {
-    if (!journal) return;
+    if (!journal) return false;
+    let recorded = false;
     const at = Date.now();
     const id = occurrenceId(new Date(at), medicine.number, index);
     if (
@@ -144,10 +145,11 @@ export function useDoseJournal(
       withinTrackingWindow(card, medicine, at) &&
       medicine.instructions[index]?.section !== "prn"
     ) {
-      if (checked) journal.mark(id, at);
+      if (checked) recorded = journal.mark(id, at);
       else journal.undo(id);
     }
     refresh();
+    return recorded;
   }
   async function toggleNotifications() {
     if (!journal?.preferences().enabled) return;

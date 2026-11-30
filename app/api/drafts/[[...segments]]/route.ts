@@ -17,9 +17,10 @@ const textSchema = z
   .refine((t) => t.trim().length > 0);
 const rev = z.number().int().positive();
 const language = z.enum(languages).optional();
-const createBody = z.strictObject({ transcript: textSchema, language });
+const localeFields = { language, interfaceLanguage: language, speechLanguage: language };
+const createBody = z.strictObject({ transcript: textSchema, ...localeFields });
 const patchBody = z.union([
-  z.strictObject({ revision: rev, transcript: textSchema, language }),
+  z.strictObject({ revision: rev, transcript: textSchema, ...localeFields }),
   z.strictObject({ revision: rev, review: reviewSchema }),
 ]);
 type Context = { params: Promise<{ segments?: string[] }> };
@@ -48,7 +49,7 @@ async function route(req: NextRequest, ctx: Context) {
         capability = owner || store.secret();
       await store.quota("all-creates", "global", 100, 3600000);
       await store.quota("creates", capability, 10, 600000);
-      const draft = await store.createDraft(capability, input.transcript, input.language);
+      const draft = await store.createDraft(capability, input.transcript, input.language, input.interfaceLanguage, input.speechLanguage);
       const response = reply(draft, 201);
       response.cookies.set(OWNER_COOKIE, capability, {
         httpOnly: true,
@@ -72,7 +73,7 @@ async function route(req: NextRequest, ctx: Context) {
           "VERIFIED",
         );
         return reply(
-          await store.saveTranscript(draft, owner, input.transcript, input.language),
+          await store.saveTranscript(draft, owner, input.transcript, input.language, input.interfaceLanguage, input.speechLanguage),
         );
       }
       store.checkRevision(draft, input.revision, "NEEDS_REVIEW", "VERIFIED");

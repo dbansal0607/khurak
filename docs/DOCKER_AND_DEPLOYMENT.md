@@ -17,7 +17,7 @@ flowchart TB
 
 The multi-stage Dockerfile uses Node 24 Debian slim for both build and runtime. It installs the lockfile with `npm ci`, builds Next.js, prunes development packages and copies production dependencies, compiled output and public assets into the runtime image. Keeping the platform-specific libSQL binding with its dependencies avoids relying on standalone tracing. Essential assets are bundled.
 
-The Node server runs as the non-root node user. The image creates a writable volume mount point for that user. The health endpoint initializes the v1 schema idempotently and reads the drafts table. Compose binds the server to all container interfaces on port 3000 and mounts `khurak_data:/data`. Runtime provider settings are optional for local startup.
+The Node server runs as the non-root node user. The image creates a writable volume mount point for that user. The health endpoint initializes the schema, including package photos, idempotently and reads the drafts table. Compose binds the server to all container interfaces on port 3000 and mounts `khurak_data:/data`. Runtime provider settings are optional for local startup.
 
 Required root files in milestone 1 are `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`, `.gitignore` and `README.md`. Ignore real env files, DB files, volumes, build output and dependencies while tracking the sanitized example and lockfile. README starts with prerequisites, both exact commands, the homepage URL, initial build/network requirements, no-key sample walkthrough and how to enable optional providers.
 
@@ -48,3 +48,5 @@ Begin without a service worker. Test menu install, standalone relaunch, back nav
 ## Current delivery scope
 
 The team selected local Docker and GitHub for this revision. Render and Turso configuration is provided for a later deployment. The WhatsApp action stays disabled for a local link. Cross-device delivery and physical handset audio require a separate rehearsal. Neither local engine startup nor a passing CI build establishes that a public app is running.
+
+Small uploaded package photos share the SQLite volume or configured Turso database. The server caps each encoded WebP at 32 KiB and all stored photo bytes at 16 MiB. Full capacity leaves the no-photo handoff available. Expired photos are removed during normal database access. The deployment needs persistent database storage for cross-device uploads. Reference assets, their credits and catalog coverage are described in [Reference images](REFERENCE_IMAGES.md).

@@ -49,3 +49,49 @@
 .compact details summary {
   padding: 10px 0;
 }
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  grid-column: 1/-1;
+}
+.quick span {
+  font-weight: 600;
+  margin-right: 0.35rem;
+}
+.quick button {
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #abc4b8;
+  border-radius: 10px;
+}
+.quick button[aria-pressed="true"] {
+  background: #15594f;
+  color: white;
+}
+.photos {
+  border-top: 1px solid #dce5df;
+  padding-top: 0.65rem;
+  font-size: 0.9rem;
+  color: #355850;
+}
+.photos figure {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0;
+}
+.photos img {
+  object-fit: contain;
+  border-radius: 10px;
+  background: white;
+}
+.photos summary {
+  cursor: pointer;
+  padding: 0.4rem 0;
+}
+.photos svg {
+  display: inline;
+  vertical-align: middle;
+}

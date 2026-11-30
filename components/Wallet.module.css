@@ -73,7 +73,10 @@
   align-items: center;
   gap: 10px;
 }
-.next strong { font-size: 28px; line-height: 1.35; }
+.next strong {
+  font-size: 28px;
+  line-height: 1.35;
+}
 .next {
   margin: 0;
   background: #f4f5e9;
@@ -179,5 +182,150 @@
   .alert,
   .wallet button {
     display: none;
+  }
+}
+.medicine {
+  border-color: #a9c1af;
+  background: #fffdf7;
+  box-shadow:
+    0 3px 7px #2d403309,
+    0 12px 30px #3a513918;
+}
+.identity {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: clamp(18px, 4vw, 30px);
+  border-top: 6px solid var(--package-accent, #176457);
+  background:
+    radial-gradient(ellipse at 88% 0%, #fbf3ce 0%, transparent 54%),
+    linear-gradient(115deg, #d2e5d6, #f5f5e6);
+}
+.identityText {
+  min-width: 0;
+  flex: 1 1 210px;
+  display: grid;
+  gap: 8px;
+}
+.identity h3 {
+  font-family: Georgia, "Nirmala UI", serif;
+  overflow-wrap: anywhere;
+}
+.identityText :global(.marker) {
+  background: #fffdf5;
+  border: 1px solid #94a99a;
+  border-radius: 12px;
+}
+.strength {
+  color: #254b3c;
+  margin: 0;
+}
+.medicineFacts {
+  display: flex;
+  align-items: center;
+  gap: 10px 24px;
+  flex-wrap: wrap;
+  padding: 12px clamp(16px, 3vw, 24px);
+  border-top: 1px solid #ccdbc9;
+  background: #eff4e9;
+}
+.medicineFacts p {
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.4;
+}
+.photo {
+  flex: 0 1 160px;
+  min-width: 0;
+  margin: 0;
+}
+.photo img {
+  display: block;
+  width: 100%;
+  height: 114px;
+  border: 1px solid #95a89a;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #fffdf8;
+}
+.photo figcaption {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  color: #244d42;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.photo a {
+  text-decoration: underline;
+}
+.photoMissing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #3c594f;
+  font-size: 0.95rem;
+}
+.receipt {
+  position: relative;
+  border-radius: 8px;
+}
+.celebration {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #fff;
+  border-radius: 50%;
+  background: #12634a;
+  pointer-events: none;
+  animation: recordCheck 0.32s ease-out both;
+}
+.celebration i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 7px;
+  background: #2b7b62;
+  animation: recordSpark 0.65s ease-out both;
+}
+.celebration i:nth-child(even) {
+  background: #ae7d23;
+}
+@keyframes recordCheck {
+  from {
+    transform: scale(0.7);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes recordSpark {
+  from {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateY(-6px);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateY(-38px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .celebration {
+    animation: none;
+  }
+  .celebration i {
+    display: none;
+    animation: none;
+  }
+}
+@media (max-width: 500px) {
+  .photo {
+    width: min(100%, 190px);
   }
 }

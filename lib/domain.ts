@@ -68,6 +68,16 @@ export const medicineSchema = z.strictObject({
   matched: z.boolean(),
   reason: z.string().trim().max(240),
   confirmedName: small.optional(),
+  formulation: small.optional(),
+  manufacturer: small.optional(),
+  variant: small.optional(),
+  packageType: small.optional(),
+  photoChoice: z
+    .strictObject({
+      kind: z.enum(["actual", "reference"]),
+      id: z.string().min(1).max(160),
+    })
+    .optional(),
 });
 export const reviewSchema = z.strictObject({
   rows: z.array(medicineSchema).max(6),
@@ -89,18 +99,31 @@ export type Evidence = {
 export type Extraction = { rows: Medicine[]; evidence: Evidence[]; mode: Mode };
 export type Issue = { id: string; message: string };
 export type Section = keyof typeof sectionTitles;
-export type PatientItem = { section: Section; time: string; text: string; quantity?: string };
+export type PatientItem = {
+  section: Section;
+  time: string;
+  text: string;
+  quantity?: string;
+};
 export type PatientMedicine = {
   number: number;
   name: string;
   strength: string;
   instructions: PatientItem[];
-  photo?: { kind: "reference" | "actual"; src: string; credit: string; sourceUrl?: string; license?: string };
+  photo?: {
+    kind: "reference" | "actual";
+    src: string;
+    credit: string;
+    sourceUrl?: string;
+    license?: string;
+    licenseUrl?: string;
+  };
   foodLabel?: string;
   notes?: string;
   days?: string;
 };
 export type Card = {
+  projectionVersion?: 2;
   medicines: PatientMedicine[];
   mode: Mode;
   pharmacistPhone: string;
@@ -109,6 +132,8 @@ export type Card = {
   expiresAt: number;
 };
 export type Draft = {
+  interfaceLanguage?: Language;
+  speechLanguage?: Language;
   language?: Language;
   id: string;
   state: "DRAFT" | "NEEDS_REVIEW" | "VERIFIED" | "PUBLISHED";
@@ -130,7 +155,8 @@ export function validAmount(value: string) {
 }
 function clinicalFields(row: Medicine) {
   // The schema orders both the extracted object and the review received over HTTP.
-  const { matched, reason, confirmedName, ...fields } = medicineSchema.parse(row);
+  const { matched, reason, confirmedName, photoChoice, ...fields } =
+    medicineSchema.parse(row);
   return JSON.stringify(fields);
 }
 export function issuesFor(extracted: Extraction, review: Review): Issue[] {
@@ -184,8 +210,13 @@ export function issuesFor(extracted: Extraction, review: Review): Issue[] {
     } else if (row.condition || row.limit)
       flag("Remove as-needed details or select an as-needed schedule.");
     const evidence = extracted.evidence[i];
-    if (evidence.expectedFrequency && (row.occurrences.length !== evidence.expectedFrequency || seen.has("prn")))
-      flag("Match the number of scheduled doses to the stated daily frequency.");
+    if (
+      evidence.expectedFrequency &&
+      (row.occurrences.length !== evidence.expectedFrequency || seen.has("prn"))
+    )
+      flag(
+        "Match the number of scheduled doses to the stated daily frequency.",
+      );
     if (
       hasIdentityConflict(evidence) &&
       row.confirmedName?.trim() !== row.name.trim()
@@ -209,46 +240,115 @@ export function issuesFor(extracted: Extraction, review: Review): Issue[] {
 }
 export function hasIdentityConflict(evidence: Evidence) {
   return (
-    evidence.identityConflict === true || evidence.warnings.some((w) =>
+    evidence.identityConflict === true ||
+    evidence.warnings.some((w) =>
       /identity|substitut|brand conflict|mismatch/i.test(w),
-    ) || /doctor ne.+likha|डॉक्टर ने.+लिख/i.test(evidence.quote)
+    ) ||
+    /doctor ne.+likha|डॉक्टर ने.+लिख/i.test(evidence.quote)
   );
 }
 export function timingLabel(section: Section, language: Language) {
-  const en = { morning: "Morning", afternoon: "Afternoon", evening: "Evening", night: "Night", clock: "At the scheduled time", prn: "As needed" };
-  const roman = { morning: "Subah", afternoon: "Dopahar", evening: "Shaam", night: "Raat", clock: "Tay samay par", prn: "Zaroorat par" };
+  const en = {
+    morning: "Morning",
+    afternoon: "Afternoon",
+    evening: "Evening",
+    night: "Night",
+    clock: "At the scheduled time",
+    prn: "As needed",
+  };
+  const roman = {
+    morning: "Subah",
+    afternoon: "Dopahar",
+    evening: "Shaam",
+    night: "Raat",
+    clock: "Tay samay par",
+    prn: "Zaroorat par",
+  };
   return pick(language, en[section], sectionTitles[section], roman[section]);
 }
-export function makeCard(review: Review, mode: Mode, expiresAt: number, language: Language = "hi"): Card {
-  const romanUnits = { tablet: "goli", capsule: "capsule", ml: "ml", drop: "boond" };
-  const englishFoods = { "": "", empty_stomach: "On an empty stomach", before_food: "Before food", with_food: "With food", after_food: "After food" };
-  const romanFoods = { "": "", empty_stomach: "Khaali pet", before_food: "Khaane se pehle", with_food: "Khaane ke saath", after_food: "Khaane ke baad" };
+export function makeCard(
+  review: Review,
+  mode: Mode,
+  expiresAt: number,
+  language: Language = "hi",
+): Card {
+  const romanUnits = {
+    tablet: "goli",
+    capsule: "capsule",
+    ml: "ml",
+    drop: "boond",
+  };
+  const englishFoods = {
+    "": "",
+    empty_stomach: "On an empty stomach",
+    before_food: "Before food",
+    with_food: "With food",
+    after_food: "After food",
+  };
+  const romanFoods = {
+    "": "",
+    empty_stomach: "Khaali pet",
+    before_food: "Khaane se pehle",
+    with_food: "Khaane ke saath",
+    after_food: "Khaane ke baad",
+  };
   return {
+    projectionVersion: 2,
     locale: language,
     mode,
     expiresAt,
-    pharmacistPhone: review.sharePhone ? normalizePhone(review.pharmacistPhone) || "" : "",
+    pharmacistPhone: review.sharePhone
+      ? normalizePhone(review.pharmacistPhone) || ""
+      : "",
     medicines: review.rows.map((r, i) => ({
       number: i + 1,
       name: r.name,
       strength: r.strength,
       days: r.days,
+      foodLabel: pick(
+        language,
+        englishFoods[r.food],
+        hindiFoods[r.food],
+        romanFoods[r.food],
+      ),
+      notes: r.notes,
       instructions: r.occurrences
         .filter((d) => d.when)
         .map((d) => {
           const section = d.when as Section;
+          const quantity =
+            d.amount && d.unit
+              ? d.amount +
+                " " +
+                pick(
+                  language,
+                  d.unit === "ml" || d.amount === "1" || d.amount.includes("/")
+                    ? d.unit
+                    : d.unit + "s",
+                  hindiUnits[d.unit],
+                  romanUnits[d.unit],
+                )
+              : "";
           const details = [
-            d.amount && d.unit ? d.amount + " " + pick(language,
-              d.unit === "ml" || d.amount === "1" || d.amount.includes("/") ? d.unit : d.unit + "s",
-              hindiUnits[d.unit], romanUnits[d.unit]) : "",
-            pick(language, englishFoods[r.food], hindiFoods[r.food], romanFoods[r.food]),
-            r.days ? r.days + " " + pick(language, r.days === "1" ? "day" : "days", "दिन", "din") : "",
+            quantity,
+            pick(
+              language,
+              englishFoods[r.food],
+              hindiFoods[r.food],
+              romanFoods[r.food],
+            ),
+            r.days
+              ? r.days +
+                " " +
+                pick(language, r.days === "1" ? "day" : "days", "दिन", "din")
+              : "",
             section === "prn" ? r.condition : "",
             section === "prn" ? r.limit : "",
             r.notes,
           ];
           return {
             section,
+            quantity,
             time: section === "clock" ? d.time : "",
             text: details.filter(Boolean).join(language === "hi" ? "। " : ". "),
           };
@@ -266,7 +366,11 @@ export function entriesFor(card: Card, section: Section) {
     entries.sort((a, b) => a.dose.time.localeCompare(b.dose.time));
   return entries;
 }
-export function spokenLine(m: PatientMedicine, d: PatientItem, language: Language = "hi") {
+export function spokenLine(
+  m: PatientMedicine,
+  d: PatientItem,
+  language: Language = "hi",
+) {
   return [
     timingLabel(d.section, language),
     d.time ? d.time + pick(language, "", " बजे", " baje") : "",

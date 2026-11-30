@@ -2,19 +2,21 @@
 
 ## BOLO · Speak
 
-Choose Hindi (default), English or Hinglish. The same choice travels with the draft, preview, printable identifier, patient wording and audio. Selecting a listed fictional sample selects Demo. Editing a custom transcript selects Local rules unless the pharmacist chose Gemini. Wispr Flow inserts text into the focused field. Browser recognition, keyboard dictation and typing are available according to the device. Optional patient and pharmacy contacts stay in memory until the pharmacist explicitly approves a callback.
+Choose Hindi (default), English or Hinglish. Patient display and dictation can each follow the interface or use a separate saved language. The preview, printed instructions and patient speech follow the patient language. The original transcript keeps its spelling. Selecting a listed fictional sample selects Demo. Editing a custom transcript selects Local rules unless the pharmacist chose Gemini. Wispr Flow inserts text into the focused field. Browser recognition, keyboard dictation and typing are available according to the device. Optional patient and pharmacy contacts stay in memory until the pharmacist explicitly approves a callback.
 
 ## CHECK · Review
 
-Compare the transcript with the fictional prescription and dispensed packages. Each compact medicine row displays its fixed number and shape, name, timing and amount chips, stated food rule and duration. A numbered warning opens the relevant fields. Expand the row for original evidence, correction history, local times, units, editable text and voice correction. Read or listen to the patient preview before confirming. One checkbox affirms the package, prescription and preview for the batch. **Verify and publish** saves edits, verifies the resulting server revision and publishes its immutable snapshot. A failed publish after verification can be retried. Editing a clinical value clears the current confirmation and can require a reason.
+Compare the transcript with the fictional prescription and dispensed packages. Each compact medicine row displays its fixed number and shape, name, timing and amount chips, stated food rule and duration. A numbered warning opens the relevant fields. Expand the row for original evidence, correction history, local times, units, editable text and voice correction. Read or listen to the patient preview before confirming. One **Confirm reviewed** action affirms the package, prescription and preview for the batch. It saves edits, verifies the resulting server revision and publishes its immutable snapshot. A failed publish after verification can be retried. Editing a clinical value clears the current confirmation and can require a reason.
 
 ## BHEJO · Label
 
-Print one label per medicine, including medicine number, written shape, symbol, name and verified strength. A medicine keeps its number across every occurrence. Attach labels to dummy outer packages with the original name, strength, batch and expiry visible. The patient number selects the WhatsApp recipient. The callback is visible on the card only with consent.
+Exact licensed references appear in CHECK. Confirm a reference with a tap or optionally photograph the actual pack. Missing photos leave the printed identifier available. [Photo coverage](REFERENCE_IMAGES.md)
+
+Print one label per medicine, including medicine number, written shape, symbol, name and verified strength. The separate A4 timetable shows reviewed periods, exact times, food rules, durations and checkboxes for paper tracking. As-needed medicines have their own section. A medicine keeps its number across every occurrence. Attach labels to dummy outer packages with the original name, strength, batch and expiry visible. The patient number selects the WhatsApp recipient. The callback is visible on the card only with consent.
 
 ## DAWAI CARD · Read, listen and record
 
-Each package gets one wallet card. Exact times, named periods and as-needed directions retain their reviewed amounts. Each scheduled occurrence has its own local-date checkbox. Checking records a self-reported time, displays appreciation and suppresses its remaining reminders. Unchecking corrects an accidental entry. PRN stays outside tracking. The next clock appears only for an explicitly reviewed exact time.
+Each package gets one wallet card. Exact times, named periods and as-needed directions retain their reviewed amounts. Each scheduled occurrence has its own local-date checkbox. Checking records a self-reported time, displays a brief checkmark and appreciation with confetti when motion is enabled, and suppresses its remaining reminders. Unchecking corrects an accidental entry. PRN stays outside tracking. The next clock appears only for an explicitly reviewed exact time.
 
 Tracking begins with publication. The local calendar date of publication counts as the first tracking day for a stated duration. This limits which days the interface offers to record. A previous-format card with no publication timestamp remains readable. Instructions are visible in server-rendered HTML even with JavaScript off.
 
